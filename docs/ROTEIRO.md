@@ -1,5 +1,7 @@
 # Roteiro de implementação
 
+Objetivo: o InvestForce tem **as mesmas funções das ferramentas da web**, incluindo exportação de resultados (Excel, CSV, PDF), links compartilháveis e **exportação/importação dos parâmetros**.
+
 Cada fase termina com um push que compila no GitHub Actions e gera um APK instalável. Marque os itens ao concluir.
 
 Dica para usar com o Claude Code pelo celular: peça uma fase (ou parte dela) por vez. Exemplo: *"Implemente a fase 1 do docs/ROTEIRO.md"*.
@@ -19,6 +21,7 @@ Dica para usar com o Claude Code pelo celular: peça uma fase (ou parte dela) po
 - [ ] Navegação: Início → Simulador / Comparador, com o voltar do Android funcionando.
 - [ ] As telas das ferramentas ficam como "Em construção" nesta fase.
 - [ ] `util/Formatos.kt` (moeda, %, parse de números) com testes.
+- [ ] Infraestrutura de arquivos: `FileProvider` (cache), helper "compartilhar arquivo" (`ACTION_SEND`), "salvar em…" (`ACTION_CREATE_DOCUMENT`) e "abrir arquivo" (`ACTION_OPEN_DOCUMENT`).
 - [ ] Workflow `.github/workflows/android.yml` conforme o CLAUDE.md, publicando a Release com o APK.
 - [ ] Conferir: o APK instala e abre no celular.
 
@@ -26,12 +29,17 @@ Dica para usar com o Claude Code pelo celular: peça uma fase (ou parte dela) po
 
 Especificação: [SIMULADOR.md](SIMULADOR.md).
 
-- [ ] `SimuladorCalculo.kt` com testes que reproduzem o exemplo padrão do site (ver "Casos de teste" na spec).
-- [ ] Formulário: etapas (carrossel com adicionar, clonar, remover e escolher a posição), aportes avulsos, idade, início, aporte no início ou no fim do mês, inflação real e reajuste, metas.
+- [ ] `SimuladorCalculo.kt` com testes que reproduzem os casos da spec.
+- [ ] Formulário: etapas (carrossel com adicionar, clonar, remover e escolher a posição), aportes avulsos, idade, início, aporte no início ou no fim do mês, inflação real e reajuste, metas de saldo e de rendimento.
 - [ ] Cartões KPI: Saldo final, Total investido, Juros ganhos, Rendimento mensal (com o "i" explicativo).
 - [ ] Gráfico em Canvas: Saldo × Total investido, ou Rendimento mensal; divisões de etapas; linhas de metas com marcador e rótulo; toque mostra o detalhe do mês.
 - [ ] Tabela anual e mensal, com rolagem horizontal e o mês da meta destacado.
 - [ ] Cartão "Metas" com quando cada meta é atingida.
+- [ ] **Exportar resultados** (mesmo conteúdo do site, ver "Exportação" na spec):
+  - [ ] CSV (padrão BR: `;`, vírgula decimal, BOM UTF-8).
+  - [ ] Excel `.xlsx` com 2 abas ("Parâmetros" e "Mês a mês", moeda formatada, 1ª linha congelada).
+  - [ ] PDF A4: cabeçalho, parâmetros, gráfico, resumo anual, mês a mês, rodapé com aviso e numeração.
+- [ ] **Parâmetros:** exportar/importar `.investforce.json`, copiar/compartilhar/colar link do site ([PARAMETROS.md](PARAMETROS.md)).
 - [ ] Guardar a última simulação (DataStore) e botão "Limpar".
 
 ## Fase 3: Comparador de Investimentos
@@ -42,12 +50,14 @@ Especificação: [COMPARADOR.md](COMPARADOR.md).
 - [ ] `IndicadoresBcb.kt`: busca Selic, CDI, TR e IPCA (Focus), com timeout de 8 s e os valores de referência como reserva. Não sobrescreve um campo já editado.
 - [ ] Formulário: valor inicial, aporte mensal, prazo (anos ou meses), indicadores, lista de até 6 investimentos (tipo, indexador, taxa, custos), "Restaurar exemplo".
 - [ ] Ranking pelo valor líquido, gráfico do valor líquido no tempo, tabela detalhada e cartão de taxa equivalente isento × tributado.
+- [ ] **Parâmetros:** exportar/importar `.investforce.json`, copiar/compartilhar/colar link do site ([PARAMETROS.md](PARAMETROS.md)).
+- [ ] Guardar a última comparação (DataStore).
 
-## Fase 4: exportar e compartilhar
+## Fase 4: integração e acabamento
 
-- [ ] Simulador: exportar CSV (padrão BR: `;` e vírgula decimal, com BOM), Excel (.xlsx) e PDF (parâmetros, gráfico, resumo anual, mês a mês), pela janela de compartilhar do Android (`FileProvider` + `Intent.ACTION_SEND`).
-- [ ] Compartilhar link: gerar a URL da mesma ferramenta no site com os parâmetros (formato de query na spec), para abrir em qualquer navegador.
-- [ ] Opcional: abrir esses links do site direto no app (App Links).
+- [ ] Abrir no app os arquivos `.investforce.json` recebidos de outros apps (intent-filter).
+- [ ] Opcional: App Links para `bergforce.com/files/pt/falando-sobre-investimentos/*.html`. Exige publicar `/.well-known/assetlinks.json` no site, com a impressão digital SHA-256 da chave de assinatura.
+- [ ] Revisão de acessibilidade (TalkBack nos gráficos com resumo em texto, tamanhos de toque ≥ 48 dp) e telas pequenas (largura de 360 dp).
 
 ## Fase 5: ideias futuras
 

@@ -22,6 +22,9 @@ App Android **nativo** com as ferramentas de investimento do site bergforce.com.
 - Gráficos: desenhe com `Canvas` do Compose (linhas, área, linhas tracejadas de metas, marcadores). Evite bibliotecas de gráfico de terceiros.
 - Rede: só o Comparador acessa a internet, para buscar os indicadores do Banco Central. Use `HttpURLConnection` + `kotlinx.serialization`, ou Ktor client. Não use Retrofit, que é peso demais para 4 chamadas.
 - Sem banco de dados na v1. Para guardar a última simulação, use DataStore.
+- **Paridade com a web:** tudo o que as ferramentas fazem no site, o app também faz, incluindo exportar resultados (Excel, CSV, PDF) e links compartilháveis. Além disso, o app **exporta e importa os parâmetros** em arquivo `.investforce.json` ([docs/PARAMETROS.md](docs/PARAMETROS.md)).
+- Arquivos: `FileProvider` + `Intent.ACTION_SEND` para compartilhar, `ACTION_CREATE_DOCUMENT` para "Salvar em…", `ACTION_OPEN_DOCUMENT` para importar. Sem permissão de armazenamento.
+- PDF com `android.graphics.pdf.PdfDocument`; XLSX com um escritor próprio (`ZipOutputStream` + XML). Sem Apache POI. JSON com `kotlinx.serialization`.
 - Sem analytics, anúncios ou rastreamento.
 
 ## Estrutura sugerida

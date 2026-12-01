@@ -94,7 +94,11 @@ ganho real a.a. = (1+tirA)/(1+ipca) − 1
 4. **Taxa equivalente isento × tributado:** campo "% do CDI" (padrão 90) e 4 cartões com `taxa / (1 − alíquota)` para as faixas Até 180 dias / 181 a 360 / 361 a 720 / Acima de 720. A faixa do prazo escolhido fica em destaque.
 5. **Nota de premissas:** copie o parágrafo final do HTML de referência.
 
-## Link compartilhável (fase 4)
+## Parâmetros
+
+Exportar e importar os parâmetros: ver [PARAMETROS.md](PARAMETROS.md). O site não exporta resultados do Comparador para Excel/PDF, então o app também não precisa. Se for fazer, siga o padrão do Simulador.
+
+## Link compartilhável
 
 `https://bergforce.com/files/pt/falando-sobre-investimentos/comparador-de-investimentos.html#s=<JSON url-encoded>`, com o JSON `{"u":"anos|meses","f":[inicial,mensal,prazo,selic,cdi,ipca,tr],"v":[[nome,tipo,idx,taxa,custo,slot],...]}`. Os códigos de tipo são `cdb, lci, cri, debi, deb, tsel, tpre, tipca, poup` e os de indexador `cdi, cdimais, pre, ipca, selic, poup`. Os textos ficam como digitados (ex.: `"10.000,00"`).
 

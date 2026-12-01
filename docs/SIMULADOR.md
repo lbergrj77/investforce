@@ -83,7 +83,21 @@ para cada etapa k, para j = 1 .. anos*12:
 4. **Tabela** com visão **Anual** | **Mensal**. Colunas: Ano/Mês, Data, Idade (se houver), Etapa (se >1), Aporte (com inflação: "Aporte" e "Aporte (valores de hoje)"), Juros, Total investido, Juros acumulados, Saldo. Na visão anual, aportes e juros somam os 12 meses e o saldo é o do último mês do ano. A linha em que a meta foi atingida fica destacada.
 5. Nota: "Simulação educativa, não é recomendação de investimento. A rentabilidade anual é convertida na taxa mensal equivalente, (1 + a)^(1/12) − 1, e considerada constante. Não considera Imposto de Renda, IOF, taxas de administração ou custódia. Rentabilidade passada não garante rentabilidade futura."
 
-## Link compartilhável (fase 4)
+## Exportação
+
+Três botões abaixo da tabela: **Excel**, **CSV** e **PDF**. Eles exportam **sempre mês a mês**, mesmo com a tabela na visão anual. Abrem a janela de compartilhar, com a opção "Salvar em…". O nome do arquivo é `simulacao-investimentos-AAAA-MM-DD.<ext>`. Referência: funções `exportRows()`, `paramLines()`, `exportCSV()`, `exportXLSX()` e `exportPDF()` do HTML.
+
+- **Colunas** (`exportRows`): Mês, Data, [Idade], [Etapa], Aporte, [Aporte em valores de hoje], Juros do mês, Total investido, Juros acumulados, Saldo nominal, [Saldo em valores de hoje]. As colunas entre colchetes só aparecem quando há idade, mais de uma etapa ou inflação.
+- **Parâmetros** (`paramLines`): uma linha por etapa ("Etapa 1" / "Etapa única": anos, idades, aportes, taxa a.a. e a.m., inflação), reajuste, cada aporte avulso, idade atual, período total, quando é feito o aporte, valores exibidos e cada meta (atingida em… / não atingida).
+- **CSV:** separador `;`, números com vírgula decimal e sem separador de milhar, textos entre aspas, BOM UTF-8 e quebra de linha `\r\n`.
+- **Excel (.xlsx):** aba "Parâmetros" (título "Simulador de Investimentos · InvestForce", linha em branco, cabeçalho "Parâmetro | Valor" e as linhas; larguras 30 e 70) e aba "Mês a mês" (formato `"R$" #,##0.00` nas colunas de dinheiro, 1ª linha congelada). Gere o arquivo com um escritor próprio de SpreadsheetML (`ZipOutputStream` + XML). Não use Apache POI, que é grande demais para o app.
+- **PDF (A4, `android.graphics.pdf.PdfDocument`):** faixa escura no topo com "Simulador de Investimentos" em laranja e "InvestForce · gerado em dd/mm/aaaa" à direita; tabela de parâmetros; legenda e imagem do gráfico atual sobre fundo `#141414`; página "Resumo anual"; páginas "Mês a mês" com o cabeçalho repetido; rodapé em todas as páginas com "Simulação educativa, não é recomendação de investimento. Não considera IR, IOF ou taxas." e "n/total".
+
+## Parâmetros
+
+Exportar e importar os parâmetros: ver [PARAMETROS.md](PARAMETROS.md).
+
+## Link compartilhável
 
 URL: `https://bergforce.com/files/pt/falando-sobre-investimentos/simulador-de-investimentos.html?<query>`
 
