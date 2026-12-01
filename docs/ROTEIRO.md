@@ -13,16 +13,16 @@ Dica para usar com o Claude Code pelo celular: peça uma fase (ou parte dela) po
 
 ## Fase 1: esqueleto que compila
 
-- [ ] Projeto Gradle (Kotlin DSL) com catálogo de versões, módulo `app`, Compose e Material 3.
-- [ ] Gradle Wrapper commitado (`gradlew`, `gradlew.bat`, `gradle/wrapper/*`), com permissão de execução no `gradlew` (`git update-index --chmod=+x gradlew`).
-- [ ] Tema escuro com as cores do CLAUDE.md, fontes Inter e JetBrains Mono em `res/font`.
-- [ ] Ícone adaptativo em vetor e nome "InvestForce".
-- [ ] Tela inicial: logo em texto, frase "Ferramentas para planejar e comparar seus investimentos.", cartões do Simulador e do Comparador (ícone, título, resumo) e rodapé "Conteúdo educativo, não é recomendação de investimento. · bergforce.com · versão X".
-- [ ] Navegação: Início → Simulador / Comparador, com o voltar do Android funcionando.
-- [ ] As telas das ferramentas ficam como "Em construção" nesta fase.
-- [ ] `util/Formatos.kt` (moeda, %, parse de números) com testes.
-- [ ] Infraestrutura de arquivos: `FileProvider` (cache), helper "compartilhar arquivo" (`ACTION_SEND`), "salvar em…" (`ACTION_CREATE_DOCUMENT`) e "abrir arquivo" (`ACTION_OPEN_DOCUMENT`).
-- [ ] Workflow `.github/workflows/android.yml` conforme o CLAUDE.md, publicando a Release com o APK.
+- [x] Projeto Gradle (Kotlin DSL) com catálogo de versões, módulo `app`, Compose e Material 3.
+- [x] Gradle Wrapper commitado (`gradlew`, `gradlew.bat`, `gradle/wrapper/*`), com permissão de execução no `gradlew` (`git update-index --chmod=+x gradlew`).
+- [x] Tema escuro com as cores do CLAUDE.md, fontes Inter e JetBrains Mono em `res/font`.
+- [x] Ícone adaptativo em vetor e nome "InvestForce".
+- [x] Tela inicial: logo em texto, frase "Ferramentas para planejar e comparar seus investimentos.", cartões do Simulador e do Comparador (ícone, título, resumo) e rodapé "Conteúdo educativo, não é recomendação de investimento. · bergforce.com · versão X".
+- [x] Navegação: Início → Simulador / Comparador, com o voltar do Android funcionando.
+- [x] As telas das ferramentas ficam como "Em construção" nesta fase.
+- [x] `util/Formatos.kt` (moeda, %, parse de números) com testes.
+- [x] Infraestrutura de arquivos: `FileProvider` (cache), helper "compartilhar arquivo" (`ACTION_SEND`), "salvar em…" (`ACTION_CREATE_DOCUMENT`) e "abrir arquivo" (`ACTION_OPEN_DOCUMENT`).
+- [x] Workflow `.github/workflows/android.yml` conforme o CLAUDE.md, publicando a Release com o APK.
 - [ ] Conferir: o APK instala e abre no celular.
 
 ## Fase 2: Simulador de Investimentos

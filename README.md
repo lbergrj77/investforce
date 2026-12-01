@@ -6,7 +6,9 @@ App Android nativo (Kotlin + Jetpack Compose) com as ferramentas de investimento
 
 ## Estado atual
 
-O repositório tem **só as instruções**. O código ainda vai ser escrito, seguindo o [roteiro](docs/ROTEIRO.md).
+**Fase 1 (esqueleto) pronta:** tela inicial, navegação, tema, formatos numéricos com testes e o workflow que gera o APK. As ferramentas aparecem como "Em construção" até as fases 2 e 3 do [roteiro](docs/ROTEIRO.md).
+
+As fontes Inter e JetBrains Mono vêm embutidas no app, sob a licença SIL Open Font License ([licencas/](licencas/)).
 
 | Documento | Para que serve |
 |---|---|

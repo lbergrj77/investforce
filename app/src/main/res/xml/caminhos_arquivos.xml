@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Pasta do cache usada para os arquivos compartilhados -->
+    <cache-path name="compartilhados" path="compartilhados/" />
+</paths>

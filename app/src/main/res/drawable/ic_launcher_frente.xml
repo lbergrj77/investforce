@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gráfico de linha subindo em laranja. A área segura do ícone adaptativo é o círculo central de 66dp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Área suave sob a linha -->
+    <path
+        android:fillColor="#EE7430"
+        android:fillAlpha="0.18"
+        android:pathData="M30,70 L42,58 L52,63 L64,48 L78,38 L78,74 L30,74 Z" />
+    <!-- Linha do gráfico -->
+    <path
+        android:strokeColor="#EE7430"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M30,70 L42,58 L52,63 L64,48 L78,38" />
+    <!-- Ponto final -->
+    <path
+        android:fillColor="#EE7430"
+        android:pathData="M78,38m-4.5,0a4.5,4.5 0,1 1,9 0a4.5,4.5 0,1 1,-9 0" />
+</vector>
