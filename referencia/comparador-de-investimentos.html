@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Comparador de Investimentos · Bergforce</title>
+<meta name="description" content="Compare CDB, LCI/LCA, CRI/CRA, debêntures, Tesouro Direto e poupança lado a lado, com Imposto de Renda regressivo, custos e inflação. Veja qual rende mais líquido no seu prazo.">
+<meta name="theme-color" content="#0B0B0B">
+<link rel="icon" type="image/png" href="../../../assets/img/favicon-64.png">
+<meta property="og:title" content="Comparador de Investimentos · Bergforce">
+<meta property="og:description" content="Compare investimentos de renda fixa lado a lado, com IR, custos e inflação.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/css/styles.css">
+<style>
+  /* Cores das séries: começam com o laranja e o azul do Simulador de Investimentos; paleta validada para o fundo #141414 */
+  :root{--s1:#E0682A;--s2:#3B88D6;--s3:#199e70;--s4:#c98500;--s5:#d55181;--s6:#9085e9;--max:1440px}
+  .sim-bar{display:flex;justify-content:space-between;align-items:center;gap:16px}
+  .sim-bar .logo{height:22px;width:auto;display:block}
+  .sim-bar .yt svg{width:16px;height:16px}
+  .sim-head{padding-top:8px}
+  .sim-head .page-desc{max-width:780px}
+  .sim{display:grid;grid-template-columns:360px minmax(0,1fr);gap:clamp(20px,3vw,32px);align-items:start;padding-bottom:40px}
+  @media (max-width:960px){.sim{grid-template-columns:minmax(0,1fr)}}
+  @media (max-width:560px){.sim-bar .yt span{display:none}.sim-bar .yt{padding:8px 10px}}
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px}
+  .form{position:sticky;top:calc(var(--hdr) + 20px);display:grid;gap:14px;max-height:calc(100vh - var(--hdr) - 40px);overflow:auto}
+  @media (max-width:960px){.form{position:static;max-height:none;overflow:visible}}
+  .form h2,.card h2{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0;font-weight:500}
+  .fld{display:grid;gap:6px}
+  .fld label{font-size:13px;color:#BDBDBD}
+  .fld small{font-size:12px;color:var(--dim)}
+  .inp{display:flex;align-items:center;background:var(--bg);border:1px solid var(--line2);border-radius:10px;transition:border-color .2s}
+  .inp:focus-within{border-color:var(--orange)}
+  .inp span{font-family:var(--mono);font-size:12px;color:var(--muted);padding:0 10px;white-space:nowrap}
+  .form>*,.fld,.inp,.row2>*{min-width:0}
+  .inp input{flex:1 1 0;width:0;min-width:0;background:none;border:0;color:var(--text);font:inherit;font-size:15px;padding:10px 12px;outline:none;font-variant-numeric:tabular-nums}
+  .inp span+input{padding-left:0}
+  .inp input::placeholder{color:var(--dim)}
+  .inp select{flex:1;min-width:0;width:0;background:none;border:0;color:var(--text);font:inherit;font-size:14px;padding:10px 12px;outline:none;cursor:pointer}
+  .inp select option{background:#1A1A1A;color:var(--text)}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .seg{display:inline-flex;border:1px solid var(--line2);border-radius:999px;padding:3px;background:var(--bg)}
+  .seg button{font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:var(--muted);background:none;border:0;padding:6px 12px;border-radius:999px;cursor:pointer}
+  .seg button[aria-pressed="true"]{background:var(--orange);color:#0B0B0B}
+  .divider{border:0;border-top:1px solid var(--line);margin:2px 0}
+  .actions{display:flex;gap:8px;flex-wrap:wrap}
+  .btn.sm{padding:8px 14px;font-size:13px;background:none;color:var(--text);cursor:pointer}
+  .btn.sm.primary{background:var(--orange);color:#0B0B0B}
+  .btn.sm[hidden]{display:none}
+  .err{color:#F28B82;font-size:12px;margin:0}
+  .err:empty{display:none}
+  .note{font-size:12px;color:var(--dim);line-height:1.6;margin:0}
+
+  /* Lista de investimentos no formulário */
+  .ivs{display:grid;gap:10px}
+  .iv{display:grid;gap:10px;border:1px solid var(--line2);border-radius:12px;padding:12px;background:var(--surface2);border-left:3px solid var(--c)}
+  .iv-head{display:grid;grid-template-columns:minmax(0,1fr) 30px;gap:8px;align-items:center}
+  .iv-head .inp input{font-weight:500;padding:8px 10px;font-size:14px}
+  .iv-del{width:30px;height:30px;border-radius:50%;border:1px solid var(--line2);background:none;color:var(--muted);cursor:pointer;font-size:16px;line-height:1;padding:0}
+  .iv-del:hover{border-color:#F28B82;color:#F28B82}
+  .iv-del[hidden]{display:none}
+  .iv .row2 .inp input,.iv .row2 .inp select{font-size:13px;padding:9px 8px}
+  .iv .row2 .inp span{padding:0 8px}
+  .tags{display:flex;gap:6px;flex-wrap:wrap;margin:0}
+  .tags .tag{font-size:10px;white-space:nowrap}
+
+  /* Resultados */
+  .out{display:grid;gap:16px;min-width:0}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;min-width:0}
+  .card-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+  .basis{font-size:12px;color:var(--muted)}
+  .rank{display:grid;gap:8px}
+  .rk{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:4px 12px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--surface2)}
+  .rk.win{border-color:#3a2a20}
+  .rk .pos{font-family:var(--mono);font-size:13px;color:var(--muted);grid-row:span 2}
+  .rk.win .pos{color:var(--orange)}
+  .rk .nm{display:flex;align-items:center;gap:8px;min-width:0;font-size:15px;font-weight:500}
+  .rk .nm i{width:10px;height:10px;border-radius:3px;flex-shrink:0;background:var(--c)}
+  .rk .nm em{font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rk .val{text-align:right;font-size:clamp(16px,1.6vw,20px);font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .rk.win .val{color:var(--orange)}
+  .rk .sub{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .rk .diff{text-align:right;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .rk .rbar{grid-column:2/-1;height:4px;border-radius:2px;background:var(--line);overflow:hidden;margin-top:4px}
+  .rk .rbar span{display:block;height:100%;border-radius:2px;background:var(--c)}
+  @media (max-width:560px){.rk{grid-template-columns:28px minmax(0,1fr)}.rk .val,.rk .diff{grid-column:2;text-align:left}.rk .pos{grid-row:span 4}}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:#BDBDBD}
+  .legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+  .chart-box{position:relative;height:clamp(280px,40vw,400px)}
+  .tbl-wrap{overflow:auto;border:1px solid var(--line);border-radius:10px}
+  table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+  th,td{padding:8px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+  th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--surface)}
+  thead th{background:var(--surface2);font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;white-space:normal;vertical-align:bottom;line-height:1.35;text-transform:uppercase;color:var(--muted);font-weight:500;min-width:72px}
+  thead th:first-child{background:var(--surface2);min-width:140px}
+  td:first-child i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:8px;background:var(--c)}
+  tbody tr:last-child td{border-bottom:0}
+  tr.win td{color:var(--text)}
+  tr.win td.liq{color:var(--orange);font-weight:700}
+  .eq{display:grid;gap:12px}
+  .eq-in{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px;color:#BDBDBD}
+  .eq-in .inp{width:150px}
+  .eq-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  @media (max-width:760px){.eq-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .eq-c{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--surface2)}
+  .eq-c span{display:block;font-size:12px;color:var(--muted)}
+  .eq-c b{display:block;font-size:18px;margin-top:2px;font-variant-numeric:tabular-nums}
+  .eq-c small{display:block;font-size:11px;color:var(--dim);margin-top:2px}
+  .eq-c.on{border-color:#3a2a20}
+  .eq-c.on b{color:var(--orange)}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--surface2);border:1px solid var(--line2);color:var(--text);padding:10px 16px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:100}
+  .toast.show{opacity:1;transform:translateX(-50%)}
+</style>
+</head>
+<body>
+
+<div class="navbar">
+  <div class="bar sim-bar">
+    <a href="../../../index.html#/pt" aria-label="Bergforce, início"><img class="logo" src="../../../assets/img/logo.svg" alt="Bergforce"></a>
+    <a class="yt" href="../../../index.html#/pt/falando-sobre-investimentos"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#EE7430" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg><span>Falando Sobre Investimentos</span></a>
+  </div>
+</div>
+
+<main class="wrap">
+  <div class="sim-head">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="../../../index.html#/pt">Início</a><span class="sep">/</span><a href="../../../index.html#/pt/falando-sobre-investimentos">Falando Sobre Investimentos</a><span class="sep">/</span><span>Comparador de Investimentos</span></nav>
+    <h1 class="page-title">Comparador de Investimentos</h1>
+    <p class="page-desc">Compare até 6 investimentos de renda fixa lado a lado (CDB, LCI/LCA, CRI/CRA, debêntures, Tesouro Direto e poupança) e veja qual deixa mais dinheiro no seu bolso depois do Imposto de Renda e dos custos.</p>
+    <p class="page-sub">Os cálculos rodam no seu navegador. Nenhum dado é enviado.</p>
+  </div>
+
+  <div class="sim">
+    <form class="panel form" id="form" novalidate autocomplete="off">
+      <h2>Quanto e por quanto tempo</h2>
+      <div class="fld">
+        <label for="inicial">Valor inicial</label>
+        <div class="inp"><span>R$</span><input id="inicial" inputmode="decimal" data-money value="10.000,00"></div>
+      </div>
+      <div class="fld">
+        <label for="mensal">Aporte mensal</label>
+        <div class="inp"><span>R$</span><input id="mensal" inputmode="decimal" data-money value="1.000,00" placeholder="opcional"></div>
+      </div>
+      <div class="fld">
+        <label for="prazo">Prazo</label>
+        <div class="row2">
+          <div class="inp"><input id="prazo" inputmode="numeric" value="5"></div>
+          <div class="seg" role="group" aria-label="Unidade do prazo" style="justify-self:start">
+            <button type="button" data-un="anos" aria-pressed="true">Anos</button>
+            <button type="button" data-un="meses" aria-pressed="false">Meses</button>
+          </div>
+        </div>
+      </div>
+
+      <hr class="divider">
+      <h2>Indicadores (projeção média)</h2>
+      <div class="row2">
+        <div class="fld">
+          <label for="selic">Selic</label>
+          <div class="inp"><input id="selic" inputmode="decimal" value="13,75"><span>% a.a.</span></div>
+        </div>
+        <div class="fld">
+          <label for="cdi">CDI</label>
+          <div class="inp"><input id="cdi" inputmode="decimal" value="13,65"><span>% a.a.</span></div>
+        </div>
+      </div>
+      <div class="row2">
+        <div class="fld">
+          <label for="ipca">IPCA</label>
+          <div class="inp"><input id="ipca" inputmode="decimal" value="4,96"><span>% a.a.</span></div>
+        </div>
+        <div class="fld">
+          <label for="tr">TR <small>(poupança)</small></label>
+          <div class="inp"><input id="tr" inputmode="decimal" value="2,05" placeholder="0"><span>% a.a.</span></div>
+        </div>
+      </div>
+      <p class="note" id="fonte" aria-live="polite">Valores de referência de 08/11/2026.</p>
+      <p class="note">Você pode editar: o ideal é usar a taxa média que espera para o prazo todo, não só a de hoje.</p>
+
+      <hr class="divider">
+      <h2>Investimentos</h2>
+      <div class="ivs" id="ivs"></div>
+      <div class="actions"><button type="button" class="btn sm" id="add">+ Adicionar investimento</button></div>
+
+      <p class="err" id="err" role="alert"></p>
+      <hr class="divider">
+      <div class="actions">
+        <button type="button" class="btn sm" id="share">Copiar link da comparação</button>
+        <button type="button" class="btn sm" id="reset">Restaurar exemplo</button>
+      </div>
+    </form>
+
+    <div class="out">
+      <section class="card">
+        <div class="card-head"><h2>Ranking: valor líquido no resgate</h2><span class="basis" id="rkBasis"></span></div>
+        <div class="rank" id="rank"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Valor líquido ao longo do tempo</h2>
+          <span class="basis">Quanto você teria se resgatasse naquele mês, já descontados IR e custos</span>
+        </div>
+        <div class="legend" id="legend" style="margin-bottom:10px"></div>
+        <div class="chart-box"><canvas id="chart" role="img" aria-label="Gráfico do valor líquido de cada investimento ao longo do prazo"></canvas></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h2>Comparação detalhada</h2><span class="basis" id="tbBasis"></span></div>
+        <div class="tbl-wrap"><table id="tbl"></table></div>
+      </section>
+
+      <section class="card eq">
+        <div class="card-head" style="margin:0"><h2>Taxa equivalente: isento × tributado</h2></div>
+        <div class="eq-in">
+          <span>Um investimento isento (LCI, LCA, CRI, CRA) que paga</span>
+          <div class="inp"><input id="eqIn" inputmode="decimal" value="90"><span>% do CDI</span></div>
+          <span>equivale a um CDB que paga:</span>
+        </div>
+        <div class="eq-grid" id="eqGrid"></div>
+        <p class="note">Regra prática: taxa do isento ÷ (1 − alíquota de IR). Vale para um aporte único mantido até o fim. Em destaque, a faixa de IR do prazo que você escolheu.</p>
+      </section>
+
+      <p class="note">Simulação educativa, não é recomendação de investimento. Premissas: taxas constantes durante todo o prazo; aportes no fim de cada mês; "% do CDI" aplicado sobre a taxa diária (base 252 dias úteis); Imposto de Renda pela tabela regressiva (22,5% até 180 dias, 20% até 360, 17,5% até 720 e 15% acima), calculado separadamente para cada aporte conforme o tempo dele aplicado; IOF ignorado (só incide em resgates com menos de 30 dias). Custos anuais (taxa de custódia da B3 no Tesouro Direto, 0,20% a.a., ou taxa de administração) descontados mês a mês. Títulos prefixados e IPCA+ considerados levados até o vencimento, sem marcação a mercado. Poupança: 0,5% a.m. + TR com a Selic acima de 8,5% a.a., ou 70% da Selic + TR caso contrário. Isenções de IR valem para pessoa física. Não considera come-cotas, spread de corretoras nem risco de crédito do emissor.</p>
+    </div>
+  </div>
+</main>
+
+<footer><div class="wrap foot"><div><img class="logo-small" src="../../../assets/img/logo.svg" alt="Bergforce"><p>© 2026 Lindemberg Venancio. Conteúdo independente.</p></div></div></footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const BRL = new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"});
+const BRL0 = new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL",maximumFractionDigits:0});
+const NUM2 = new Intl.NumberFormat("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
+const PCT = new Intl.NumberFormat("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
+const PCT1 = new Intl.NumberFormat("pt-BR",{maximumFractionDigits:1});
+const fmt = v => BRL.format(v);
+const pct = v => PCT.format(v)+"%";
+const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function compact(v){
+  const a=Math.abs(v);
+  if(a>=1e9) return "R$ "+PCT1.format(v/1e9)+" bi";
+  if(a>=1e6) return "R$ "+PCT1.format(v/1e6)+" mi";
+  if(a>=1e3) return "R$ "+PCT1.format(v/1e3)+" mil";
+  return BRL0.format(v);
+}
+/* Lê números no formato brasileiro (1.234,56) ou com ponto decimal (5.5) */
+function parseNum(s){
+  s=String(s??"").trim().replace(/[R$\s%]/g,"");
+  if(!s) return null;
+  if(s.includes(",")) s=s.replace(/\./g,"").replace(",",".");
+  else if(/^-?\d{1,3}(\.\d{3})+$/.test(s)) s=s.replace(/\./g,"");
+  const n=Number(s);
+  return Number.isFinite(n)?n:NaN;
+}
+function formatMoney(el){ const v=parseNum(el.value); if(v!==null&&!Number.isNaN(v)) el.value=NUM2.format(v); }
+
+/* ---------- Catálogo ----------
+   Cada tipo define se paga IR, a garantia e quais indexadores fazem sentido. */
+const SLOTS=["--s1","--s2","--s3","--s4","--s5","--s6"];
+const HEX={"--s1":"#E0682A","--s2":"#3B88D6","--s3":"#199e70","--s4":"#c98500","--s5":"#d55181","--s6":"#9085e9"};
+const TIPOS={
+  cdb:  {n:"CDB / RDB / LC",        ir:true,  gar:"FGC",              idx:["cdi","cdimais","pre","ipca"]},
+  lci:  {n:"LCI / LCA",             ir:false, gar:"FGC",              idx:["cdi","cdimais","pre","ipca"]},
+  cri:  {n:"CRI / CRA",             ir:false, gar:"Sem FGC",          idx:["ipca","cdi","cdimais","pre"]},
+  debi: {n:"Debênture incentivada", ir:false, gar:"Sem FGC",          idx:["ipca","cdimais","cdi","pre"]},
+  deb:  {n:"Debênture comum",       ir:true,  gar:"Sem FGC",          idx:["cdimais","cdi","ipca","pre"]},
+  tsel: {n:"Tesouro Selic",         ir:true,  gar:"Tesouro Nacional", idx:["selic"], custo:"0,20"},
+  tpre: {n:"Tesouro Prefixado",     ir:true,  gar:"Tesouro Nacional", idx:["pre"],   custo:"0,20"},
+  tipca:{n:"Tesouro IPCA+",         ir:true,  gar:"Tesouro Nacional", idx:["ipca"],  custo:"0,20"},
+  poup: {n:"Poupança",              ir:false, gar:"FGC",              idx:["poup"]}
+};
+const IDX={
+  cdi:    {n:"% do CDI",       pre:"",       un:"% do CDI", def:"100"},
+  cdimais:{n:"CDI + taxa",     pre:"CDI +",  un:"% a.a.",   def:"1,00"},
+  pre:    {n:"Prefixado",      pre:"",       un:"% a.a.",   def:"13,00"},
+  ipca:   {n:"IPCA + taxa",    pre:"IPCA +", un:"% a.a.",   def:"7,00"},
+  selic:  {n:"Selic + taxa",   pre:"Selic +",un:"% a.a.",   def:"0,00"},
+  poup:   {n:"Regra da poupança"}
+};
+const EXEMPLO=()=>[
+  {nome:"CDB 100% do CDI",        tipo:"cdb",  idx:"cdi",   taxa:"100",  custo:"",     slot:0},
+  {nome:"LCI 90% do CDI",         tipo:"lci",  idx:"cdi",   taxa:"90",   custo:"",     slot:1},
+  {nome:"Tesouro Selic",          tipo:"tsel", idx:"selic", taxa:"0,05", custo:"0,20", slot:2},
+  {nome:"Tesouro IPCA+ 7,50%",    tipo:"tipca",idx:"ipca",  taxa:"7,50", custo:"0,20", slot:3},
+  {nome:"Poupança",               tipo:"poup", idx:"poup",  taxa:"",     custo:"",     slot:4}
+];
+const MAX=6;
+let invs=EXEMPLO(), unidade="anos", chart=null, res=null;
+
+/* ---------- Formulário de investimentos ---------- */
+const color = iv => `var(${SLOTS[iv.slot]})`;
+function renderInvs(){
+  $("ivs").innerHTML=invs.map((iv,k)=>{
+    const T=TIPOS[iv.tipo], I=IDX[iv.idx];
+    const taxaFld = iv.idx==="poup" ? `<div class="fld"><label>Rentabilidade</label><p class="note" style="padding-top:6px">Calculada pela regra oficial, com a Selic e a TR informadas.</p></div>`
+      : `<div class="fld"><label for="tx${k}">${I.pre?I.pre+" taxa":"Taxa"}</label><div class="inp"><input id="tx${k}" data-f="taxa" inputmode="decimal" value="${esc(iv.taxa)}"><span>${I.un}</span></div></div>`;
+    return `<div class="iv" data-k="${k}" style="--c:${color(iv)}">
+      <div class="iv-head">
+        <div class="inp"><input data-f="nome" value="${esc(iv.nome)}" aria-label="Nome do investimento ${k+1}" maxlength="40"></div>
+        <button type="button" class="iv-del" data-del aria-label="Remover ${esc(iv.nome)}" ${invs.length<=1?"hidden":""}>×</button>
+      </div>
+      <div class="row2">
+        <div class="fld"><label for="tp${k}">Tipo</label><div class="inp"><select id="tp${k}" data-f="tipo">${Object.entries(TIPOS).map(([v,t])=>`<option value="${v}" ${v===iv.tipo?"selected":""}>${t.n}</option>`).join("")}</select></div></div>
+        <div class="fld"><label for="ix${k}">Rentabilidade</label><div class="inp"><select id="ix${k}" data-f="idx" ${T.idx.length<2?"disabled":""}>${T.idx.map(v=>`<option value="${v}" ${v===iv.idx?"selected":""}>${IDX[v].n}</option>`).join("")}</select></div></div>
+      </div>
+      <div class="row2">
+        ${taxaFld}
+        ${iv.tipo==="poup"?"":`<div class="fld"><label for="cu${k}">Custos anuais</label><div class="inp"><input id="cu${k}" data-f="custo" inputmode="decimal" value="${esc(iv.custo)}" placeholder="0"><span>% a.a.</span></div></div>`}
+      </div>
+      <p class="tags"><span class="tag">${T.ir?"IR regressivo":"Isento de IR"}</span><span class="tag plain">${T.gar}</span>${iv.tipo==="tsel"?`<span class="tag plain">Custódia isenta até R$ 10 mil</span>`:""}</p>
+    </div>`;
+  }).join("");
+  $("add").hidden=invs.length>=MAX;
+}
+$("ivs").addEventListener("input",e=>{
+  const f=e.target.dataset.f, k=+e.target.closest(".iv")?.dataset.k;
+  if(!f||Number.isNaN(k)) return;
+  if(f==="tipo"){
+    // Troca de tipo: ajusta indexador, custo padrão e nome sugerido
+    const T=TIPOS[e.target.value], iv=invs[k];
+    const nomePadrao = Object.values(TIPOS).some(t=>iv.nome.startsWith(t.n.split(" ")[0])) || !iv.nome.trim();
+    iv.tipo=e.target.value;
+    if(!T.idx.includes(iv.idx)){ iv.idx=T.idx[0]; iv.taxa=IDX[iv.idx].def||""; }
+    iv.custo=T.custo||"";
+    if(nomePadrao) iv.nome=T.n.split(" / ")[0];
+    renderInvs();
+  } else if(f==="idx"){
+    invs[k].idx=e.target.value; invs[k].taxa=IDX[e.target.value].def||""; renderInvs();
+  } else invs[k][f]=e.target.value;
+  run();
+});
+$("ivs").addEventListener("click",e=>{
+  if(!e.target.closest("[data-del]")) return;
+  invs.splice(+e.target.closest(".iv").dataset.k,1); renderInvs(); run();
+});
+$("ivs").addEventListener("focusout",e=>{ if(e.target.dataset.f==="taxa"||e.target.dataset.f==="custo"){ const v=parseNum(e.target.value); if(v!==null&&!Number.isNaN(v)&&e.target.dataset.f!=="taxa") e.target.value=NUM2.format(v); } });
+$("add").addEventListener("click",()=>{
+  if(invs.length>=MAX) return;
+  // A cor acompanha o investimento: o novo pega a primeira cor livre
+  const used=new Set(invs.map(i=>i.slot)); let slot=0; while(used.has(slot)) slot++;
+  invs.push({nome:"CDB",tipo:"cdb",idx:"cdi",taxa:"110",custo:"",slot});
+  renderInvs(); run();
+  const last=$("ivs").lastElementChild; last?.querySelector("[data-f=nome]")?.focus();
+});
+
+/* ---------- Cálculo ---------- */
+// Alíquota de IR pelo tempo aplicado (meses convertidos em dias corridos)
+function aliquota(meses){ const d=meses*30.4375; return d<=180?.225: d<=360?.20: d<=720?.175:.15; }
+// Taxa anual bruta de cada indexador (decimais)
+function taxaAnual(iv,p){
+  const t=(parseNum(iv.taxa)||0)/100;
+  switch(iv.idx){
+    case "cdi":     { const d=(Math.pow(1+p.cdi,1/252)-1)*t; return Math.pow(1+d,252)-1; }
+    case "cdimais": return (1+p.cdi)*(1+t)-1;
+    case "pre":     return t;
+    case "ipca":    return (1+p.ipca)*(1+t)-1;
+    case "selic":   return (1+p.selic)*(1+t)-1;
+    case "poup":    { const trm=Math.pow(1+p.tr,1/12)-1;
+                      const m = p.selic>0.085 ? 0.005+trm : Math.pow(1+0.7*p.selic,1/12)-1+trm;
+                      return Math.pow(1+m,12)-1; }
+  }
+  return 0;
+}
+/* Simula mês a mês. Cada aporte é um "lote" com sua própria data, para aplicar a alíquota de IR certa.
+   Valor do lote s no mês t = aporte × F[t]/F[s], onde F é o fator acumulado (rendimento já sem custos). */
+function simular(iv,p){
+  const T=TIPOS[iv.tipo], N=p.meses;
+  const aa=taxaAnual(iv,p), rm=Math.pow(1+aa,1/12)-1;
+  const custo=(parseNum(iv.custo)||0)/100;
+  const g=(1+rm)*Math.pow(1+custo,-1/12);
+  const ap=[p.inicial]; for(let s=1;s<=N;s++) ap.push(p.mensal);
+  const F=[1], F0=[1];
+  for(let t=1;t<=N;t++){ F.push(F[t-1]*g); F0.push(F0[t-1]*(1+rm)); }
+  const liq=[], bruto=[], inv=[];
+  let investido=0;
+  for(let t=0;t<=N;t++){
+    investido+=ap[t];
+    let saldo=0, ir=0;
+    for(let s=0;s<=t;s++){
+      if(!ap[s]) continue;
+      const v=ap[s]*F[t]/F[s]; saldo+=v;
+      if(T.ir){ const ganho=v-ap[s]; if(ganho>0) ir+=ganho*aliquota(t-s); }
+    }
+    bruto.push(saldo); liq.push(saldo-ir); inv.push(investido);
+    if(t===N){
+      let semCusto=0; for(let s=0;s<=N;s++) semCusto+=ap[s]*F0[N]/F0[s];
+      var fim={saldo, ir, liquido:saldo-ir, investido, custos:semCusto-saldo};
+    }
+  }
+  // Rentabilidade líquida anual equivalente: TIR mensal dos fluxos (aportes saem, valor líquido volta no fim)
+  const npv=r=>{ let v=0; for(let s=0;s<=N;s++) v-=ap[s]/Math.pow(1+r,s); return v+fim.liquido/Math.pow(1+r,N); };
+  let lo=-0.99, hi=1;
+  for(let k=0;k<200;k++){ const mid=(lo+hi)/2; if(npv(mid)>0) lo=mid; else hi=mid; }
+  const tirA=Math.pow(1+(lo+hi)/2,12)-1;
+  return {iv,T,aa,custo,liq,bruto,inv,...fim,
+    rend:fim.liquido-fim.investido, tirA, real:(1+tirA)/(1+p.ipca)-1, pctCdi:p.cdi>0?tirA/p.cdi*100:null};
+}
+
+function lerParams(){
+  const errs=[];
+  const get=(id,{min=-Infinity,max=Infinity,req=true,nome})=>{
+    const v=parseNum($(id).value);
+    if(v===null){ if(req) errs.push(`Informe ${nome}.`); return 0; }
+    if(Number.isNaN(v)||v<min||v>max){ errs.push(`Valor inválido para ${nome}.`); return 0; }
+    return v;
+  };
+  const p={
+    inicial:get("inicial",{min:0,req:false,nome:"o valor inicial"}),
+    mensal:get("mensal",{min:0,req:false,nome:"o aporte mensal"}),
+    selic:get("selic",{min:0,max:100,nome:"a Selic"})/100,
+    cdi:get("cdi",{min:0,max:100,nome:"o CDI"})/100,
+    ipca:get("ipca",{min:-20,max:100,req:false,nome:"o IPCA"})/100,
+    tr:get("tr",{min:0,max:20,req:false,nome:"a TR"})/100
+  };
+  const pz=get("prazo",{min:1,max:unidade==="anos"?50:600,nome:"o prazo"});
+  p.meses=Math.max(1,Math.round(unidade==="anos"?pz*12:pz));
+  if(!errs.length&&p.inicial===0&&p.mensal===0) errs.push("Informe o valor inicial ou o aporte mensal.");
+  invs.forEach(iv=>{
+    if(iv.idx==="poup") return;
+    const t=parseNum(iv.taxa), c=parseNum(iv.custo);
+    if(t===null||Number.isNaN(t)||t<-50||t>1000) errs.push(`Confira a taxa de "${iv.nome||"investimento"}".`);
+    if(c!==null&&(Number.isNaN(c)||c<0||c>20)) errs.push(`Confira os custos de "${iv.nome||"investimento"}".`);
+  });
+  return {p,errs};
+}
+function prazoTxt(m){ const a=Math.floor(m/12), r=m%12; return [a?a+(a===1?" ano":" anos"):"", r?r+(r===1?" mês":" meses"):""].filter(Boolean).join(" e "); }
+function taxaTxt(iv){
+  if(iv.idx==="poup") return "Regra da poupança";
+  const I=IDX[iv.idx], t=parseNum(iv.taxa)||0;
+  return iv.idx==="cdi" ? PCT1.format(t)+"% do CDI" : (I.pre?I.pre+" ":"")+PCT.format(t)+"% a.a.";
+}
+
+function run(){
+  const {p,errs}=lerParams();
+  $("err").textContent=errs.join(" ");
+  if(errs.length) return;
+  const list=invs.map(iv=>simular(iv,p));
+  res={p,list,ord:[...list].sort((a,b)=>b.liquido-a.liquido)};
+  renderRank(); renderChart(); renderTable(); renderEq();
+}
+
+/* ---------- Indicadores do Banco Central ----------
+   Selic (SGS 432), CDI anualizado (SGS 4389) e TR mensal (SGS 226) pelo SGS;
+   IPCA pela mediana do Boletim Focus para os próximos 12 meses. As APIs são públicas e liberam acesso pelo navegador.
+   Campos que a pessoa já editou não são sobrescritos. */
+const editados=new Set();
+["selic","cdi","ipca","tr"].forEach(id=>$(id).addEventListener("input",()=>editados.add(id)));
+async function buscarIndicadores(){
+  const f=$("fonte");
+  f.textContent="Buscando os indicadores mais recentes no Banco Central…";
+  const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),8000);
+  const get=url=>fetch(url,{signal:ctl.signal}).then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); });
+  const sgs=c=>get(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.${c}/dados/ultimos/1?formato=json`).then(a=>({v:parseFloat(a[0].valor),d:a[0].data}));
+  const focus=get("https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoInflacao12Meses?$top=1&$filter=Indicador%20eq%20'IPCA'%20and%20Suavizada%20eq%20'S'%20and%20baseCalculo%20eq%200&$orderby=Data%20desc&$format=json&$select=Data,Mediana")
+    .then(j=>({v:j.value[0].Mediana,d:j.value[0].Data.split("-").reverse().join("/")}));
+  const [selic,cdi,tr,ipca]=await Promise.allSettled([sgs(432),sgs(4389),sgs(226),focus]);
+  clearTimeout(to);
+  const ok=r=>r.status==="fulfilled"&&Number.isFinite(r.value.v);
+  const set=(id,r,conv=x=>x)=>{ if(ok(r)&&!editados.has(id)) $(id).value=NUM2.format(conv(r.value.v)); };
+  set("selic",selic); set("cdi",cdi); set("ipca",ipca);
+  set("tr",tr,v=>(Math.pow(1+v/100,12)-1)*100);   // TR mensal → anual
+  const partes=[], falhas=[];
+  const bc=[["Selic",selic],["CDI",cdi],["TR",tr]].filter(([,r])=>ok(r)).map(([n])=>n);
+  if(bc.length) partes.push(`${bc.join(", ").replace(/, ([^,]+)$/," e $1")}: Banco Central${ok(cdi)?`, dado de ${cdi.value.d}`:""}`);
+  if(ok(ipca)) partes.push(`IPCA: expectativa do Boletim Focus para 12 meses, de ${ipca.value.d}`);
+  [["Selic",selic],["CDI",cdi],["TR",tr],["IPCA",ipca]].forEach(([n,r])=>{ if(!ok(r)) falhas.push(n); });
+  f.textContent = partes.join(" · ") + (partes.length?".":"")
+    + (falhas.length?` ${falhas.join(", ")}: não foi possível buscar agora, usando valor de referência de 08/11/2026.`:"");
+  run();
+}
+
+function renderRank(){
+  const {p,ord}=res, best=ord[0], minRend=Math.min(0,...ord.map(r=>r.rend)), maxRend=Math.max(...ord.map(r=>r.rend));
+  $("rkBasis").textContent=`${prazoTxt(p.meses)} · ${fmt(ord[0].investido)} investidos`;
+  $("rank").innerHTML=ord.map((r,k)=>{
+    const w = maxRend>minRend ? Math.max(0,(r.rend-minRend)/(maxRend-minRend))*100 : 100;
+    const diff = k===0 ? (ord[1]?`${fmt(r.liquido-ord[1].liquido)} a mais que o 2º`:"") : `${fmt(best.liquido-r.liquido)} a menos`;
+    return `<div class="rk ${k===0?"win":""}" style="--c:${color(r.iv)}">
+      <span class="pos">${k+1}º</span>
+      <div class="nm"><i></i><em>${esc(r.iv.nome||r.T.n)}</em></div>
+      <div class="val">${fmt(r.liquido)}</div>
+      <div class="sub">Rendimento líquido ${fmt(r.rend)} · ${pct(r.tirA*100)} a.a. líquido${r.pctCdi!==null?` (${PCT1.format(r.pctCdi)}% do CDI)`:""}</div>
+      <div class="diff">${diff}</div>
+      <div class="rbar" aria-hidden="true"><span style="width:${w.toFixed(1)}%"></span></div>
+    </div>`;
+  }).join("");
+}
+
+function renderChart(){
+  const {p,list}=res, N=p.meses;
+  $("legend").innerHTML=list.map(r=>`<span><i style="background:${color(r.iv)}"></i>${esc(r.iv.nome||r.T.n)}</span>`).join("")
+    + `<span><i style="background:#5E5E5E"></i>Total investido</span>`;
+  const step = N<=24?3: N<=120?12: N<=360?24:60;
+  const datasets=list.map(r=>({label:r.iv.nome||r.T.n,data:r.liq.map((y,x)=>({x,y})),borderColor:HEX[SLOTS[r.iv.slot]],backgroundColor:HEX[SLOTS[r.iv.slot]],
+    borderWidth:2,pointRadius:0,pointHoverRadius:5,pointHoverBorderWidth:2,pointHoverBorderColor:"#141414",tension:0}));
+  datasets.push({label:"Total investido",data:list[0].inv.map((y,x)=>({x,y})),borderColor:"#5E5E5E",backgroundColor:"#5E5E5E",borderWidth:1.5,borderDash:[4,4],pointRadius:0,pointHoverRadius:0,tension:0});
+  const tick={color:"#8C8C8C",font:{family:"'JetBrains Mono', ui-monospace, Consolas, monospace",size:11}};
+  const cfg={
+    type:"line", data:{datasets},
+    options:{
+      maintainAspectRatio:false, animation:false, parsing:false, normalized:true,
+      interaction:{mode:"index",intersect:false},
+      layout:{padding:{right:8}},
+      scales:{
+        x:{type:"linear",min:0,max:N,grid:{color:"#1f1f1f"},border:{color:"#303030"},
+           ticks:{...tick,stepSize:step,callback:v=>v===0?"0":(N<=24?v+"m":(v/12)+"a")},
+           title:{display:true,text:"Tempo",color:"#5E5E5E",font:{size:11}}},
+        y:{grid:{color:"#1f1f1f"},border:{display:false},ticks:{...tick,callback:v=>compact(v),maxTicksLimit:7}}
+      },
+      plugins:{
+        legend:{display:false},
+        tooltip:{backgroundColor:"#1A1A1A",borderColor:"#303030",borderWidth:1,titleColor:"#EDEDED",bodyColor:"#BDBDBD",
+          padding:10,boxPadding:4,usePointStyle:true,titleFont:{family:"Inter",weight:"600"},
+          itemSort:(a,b)=>b.parsed.y-a.parsed.y,
+          callbacks:{
+            title:it=>{const m=it[0].parsed.x; return m===0?"Início":`Mês ${m} (${prazoTxt(m)})`;},
+            label:it=>` ${it.dataset.label}: ${fmt(it.parsed.y)}`
+          }}
+      }
+    }
+  };
+  Chart.defaults.font.family="Inter, system-ui, sans-serif";
+  if(chart) chart.destroy();
+  chart=new Chart($("chart"),cfg);
+}
+
+function renderTable(){
+  const {p,ord}=res, temIpca=p.ipca!==0;
+  $("tbBasis").textContent=`Ordenado pelo valor líquido · ${fmt(ord[0].investido)} investidos em todos`;
+  const cols=[
+    ["Investimento",r=>`<i style="--c:${color(r.iv)}"></i>${esc(r.iv.nome||r.T.n)}`],
+    ["Tipo",r=>r.T.n],
+    ["Taxa contratada",r=>taxaTxt(r.iv)],
+    ["Rentab. bruta a.a.",r=>pct(r.aa*100)],
+    ["Saldo bruto",r=>fmt(r.saldo)],
+    ["Custos",r=>r.custos>0.005?"− "+fmt(r.custos):"—"],
+    ["Imposto de Renda",r=>r.T.ir?"− "+fmt(r.ir):"Isento"],
+    ["Valor líquido",r=>fmt(r.liquido),"liq"],
+    ["Rendimento líquido",r=>fmt(r.rend)],
+    ["Rentab. líquida a.a.",r=>pct(r.tirA*100)],
+    ["% do CDI líquido",r=>r.pctCdi===null?"—":PCT1.format(r.pctCdi)+"%"],
+    ...(temIpca?[["Ganho real a.a. (acima do IPCA)",r=>pct(r.real*100)]]:[])
+  ];
+  $("tbl").innerHTML=`<thead><tr>${cols.map(c=>`<th>${c[0]}</th>`).join("")}</tr></thead><tbody>`+
+    ord.map((r,k)=>`<tr class="${k===0?"win":""}" style="--c:${color(r.iv)}">${cols.map(c=>`<td class="${c[2]||""}">${c[1](r)}</td>`).join("")}</tr>`).join("")+`</tbody>`;
+}
+
+function renderEq(){
+  const v=parseNum($("eqIn").value);
+  const ok=v!==null&&!Number.isNaN(v)&&v>0;
+  const faixa=aliquota(res?res.p.meses:24);
+  const F=[[.225,"Até 180 dias"],[.20,"181 a 360 dias"],[.175,"361 a 720 dias"],[.15,"Acima de 720 dias"]];
+  $("eqGrid").innerHTML=F.map(([a,l])=>`<div class="eq-c ${a===faixa?"on":""}"><span>${l}</span><b>${ok?PCT1.format(v/(1-a))+"%":"—"}</b><small>do CDI · IR ${PCT1.format(a*100)}%</small></div>`).join("");
+}
+$("eqIn").addEventListener("input",renderEq);
+
+/* ---------- Eventos gerais ---------- */
+$("form").addEventListener("input",e=>{ if(!e.target.closest(".iv")) run(); });
+document.querySelectorAll("[data-money]").forEach(el=>el.addEventListener("blur",()=>formatMoney(el)));
+document.querySelectorAll("[data-un]").forEach(b=>b.addEventListener("click",()=>{
+  if(b.dataset.un===unidade) return;
+  const v=parseNum($("prazo").value);
+  // Converte o número digitado para a nova unidade
+  if(v&&!Number.isNaN(v)) $("prazo").value = b.dataset.un==="meses" ? Math.round(v*12) : PCT1.format(v/12).replace(/,0$/,"");
+  unidade=b.dataset.un;
+  document.querySelectorAll("[data-un]").forEach(x=>x.setAttribute("aria-pressed",x===b));
+  run();
+}));
+$("reset").addEventListener("click",()=>{ history.replaceState(null,"",location.pathname); location.reload(); });
+$("share").addEventListener("click",async()=>{
+  saveHash();
+  try{ await navigator.clipboard.writeText(location.href); toast("Link copiado. Quem abrir verá esta mesma comparação."); }
+  catch{ toast("Não foi possível copiar. Copie o endereço da barra do navegador."); }
+});
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),2600); }
+
+/* Estado no endereço (#s=...) para compartilhar a comparação */
+const FIELDS=["inicial","mensal","prazo","selic","cdi","ipca","tr"];
+function saveHash(){
+  const s={u:unidade,f:FIELDS.map(id=>$(id).value),v:invs.map(i=>[i.nome,i.tipo,i.idx,i.taxa,i.custo,i.slot])};
+  history.replaceState(null,"","#s="+encodeURIComponent(JSON.stringify(s)));
+}
+function loadHash(){
+  const m=location.hash.match(/^#s=(.+)$/); if(!m) return false;
+  try{
+    const s=JSON.parse(decodeURIComponent(m[1]));
+    if(s.u==="meses"||s.u==="anos"){ unidade=s.u; document.querySelectorAll("[data-un]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.un===unidade)); }
+    if(Array.isArray(s.f)) FIELDS.forEach((id,k)=>{ if(typeof s.f[k]==="string") $(id).value=s.f[k]; });
+    if(Array.isArray(s.v)&&s.v.length){
+      const used=new Set();
+      invs=s.v.slice(0,MAX).filter(a=>TIPOS[a[1]]&&IDX[a[2]]).map(a=>{
+        let slot=Number.isInteger(a[5])&&a[5]>=0&&a[5]<MAX&&!used.has(a[5])?a[5]:-1;
+        if(slot<0){ slot=0; while(used.has(slot)) slot++; }
+        used.add(slot);
+        return {nome:String(a[0]||"").slice(0,40),tipo:a[1],idx:TIPOS[a[1]].idx.includes(a[2])?a[2]:TIPOS[a[1]].idx[0],taxa:String(a[3]??""),custo:String(a[4]??""),slot};
+      });
+      if(!invs.length) invs=EXEMPLO();
+    }
+    return true;
+  }catch{ return false; /* link inválido: mantém o exemplo */ }
+}
+
+// Link compartilhado mantém os indicadores de quem compartilhou; sem link, busca os atuais
+const doLink=loadHash();
+renderInvs();
+run();
+if(doLink) $("fonte").textContent="Indicadores do link compartilhado. Edite se quiser usar os valores atuais.";
+else buscarIndicadores();
+</script>
+</body>
+</html>

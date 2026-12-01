@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Simulador de Investimentos · Bergforce</title>
+<meta name="description" content="Simule mês a mês a evolução de um investimento com aporte inicial, aportes mensais, rentabilidade e inflação. Gráfico com metas e exportação para Excel, CSV e PDF.">
+<meta name="theme-color" content="#0B0B0B">
+<link rel="icon" type="image/png" href="../../../assets/img/favicon-64.png">
+<meta property="og:title" content="Simulador de Investimentos · Bergforce">
+<meta property="og:description" content="Simule mês a mês a evolução de um investimento, com metas, inflação e exportação.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/css/styles.css">
+<style>
+  :root{--saldo:#E0682A;--investido:#3B88D6;--meta:#EBC3A3;--max:1440px}   /* página mais larga que o resto do site, para caber a tabela */
+  .sim-bar{display:flex;justify-content:space-between;align-items:center;gap:16px}
+  .sim-bar .logo{height:22px;width:auto;display:block}
+  .sim-bar .yt svg{width:16px;height:16px}
+  .sim-head{padding-top:8px}
+  .sim-head .page-desc{max-width:760px}
+  .sim{display:grid;grid-template-columns:340px minmax(0,1fr);gap:clamp(20px,3vw,32px);align-items:start;padding-bottom:40px}
+  @media (max-width:960px){.sim{grid-template-columns:minmax(0,1fr)}}
+  @media (max-width:560px){.sim-bar .yt span{display:none}.sim-bar .yt{padding:8px 10px}}
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px}
+  .form{position:sticky;top:calc(var(--hdr) + 20px);display:grid;gap:14px}
+  @media (max-width:960px){.form{position:static}}
+  .form h2,.card h2{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0;font-weight:500}
+  .fld{display:grid;gap:6px}
+  .fld label{font-size:13px;color:#BDBDBD}
+  .fld small{font-size:12px;color:var(--dim)}
+  .inp{display:flex;align-items:center;background:var(--bg);border:1px solid var(--line2);border-radius:10px;transition:border-color .2s}
+  .inp:focus-within{border-color:var(--orange)}
+  .inp span{font-family:var(--mono);font-size:12px;color:var(--muted);padding:0 10px;white-space:nowrap}
+  .form>*,.fld,.inp,.row2>*,.meta-row>*{min-width:0}
+  .inp input{flex:1 1 0;width:0;min-width:0;background:none;border:0;color:var(--text);font:inherit;font-size:15px;padding:10px 12px;outline:none;font-variant-numeric:tabular-nums}
+  .inp span+input{padding-left:0}
+  .inp input::placeholder{color:var(--dim)}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .chk{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:#BDBDBD;cursor:pointer}
+  .chk input{accent-color:var(--orange);width:16px;height:16px;margin:2px 0 0;flex-shrink:0}
+  .chk.off{opacity:.45;cursor:not-allowed}
+  .chk small{display:block;color:var(--dim);font-size:12px}
+  .seg{display:inline-flex;border:1px solid var(--line2);border-radius:999px;padding:3px;background:var(--bg)}
+  .seg button{font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:var(--muted);background:none;border:0;padding:6px 12px;border-radius:999px;cursor:pointer}
+  .seg button[aria-pressed="true"]{background:var(--orange);color:#0B0B0B}
+  .stages{display:grid;gap:14px;border:1px solid var(--line2);border-radius:12px;padding:14px;background:var(--surface2);min-width:0}
+  .st-head{display:flex;justify-content:space-between;align-items:center;gap:8px 10px;flex-wrap:wrap}
+  .st-head b{font-size:14px}
+  .st-nav{display:flex;align-items:center;gap:8px}
+  .st-nav button{width:30px;height:30px;border-radius:50%;border:1px solid var(--line2);background:var(--bg);color:var(--text);font-size:18px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0 0 2px}
+  .st-nav button:hover:not([disabled]){border-color:var(--orange)}
+  .st-nav button[disabled]{opacity:.3;cursor:default}
+  .dots{display:flex;gap:5px}
+  .dots button{width:7px;height:7px;border-radius:50%;border:0;padding:0;background:var(--line2);cursor:pointer}
+  .dots button[aria-current="true"]{background:var(--orange);width:18px;border-radius:4px}
+  .slide{display:grid;gap:12px;min-width:0}
+  .slide.anim{animation:slideIn .28s ease}
+  @keyframes slideIn{from{opacity:0;transform:translateX(var(--dx,16px))}to{opacity:1;transform:none}}
+  .st-sum,.st-total{margin:0;font-size:12px;color:var(--muted)}
+  .st-total b{color:var(--text);font-weight:500}
+  #stAdd[hidden],#stDel[hidden],#stClone[hidden],#stActions[hidden],.st-ins[hidden]{display:none}
+  .avs{display:grid;gap:10px}
+  .av-list{display:grid;gap:8px}
+  .av-row{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) 30px;gap:6px;align-items:center}
+  .av-row .inp input{font-size:13px;padding:9px 8px}
+  .av-row .inp span+input{padding-left:0}
+  .av-del{width:30px;height:30px;border-radius:50%;border:1px solid var(--line2);background:none;color:var(--muted);cursor:pointer;font-size:16px;line-height:1;padding:0}
+  .av-del:hover{border-color:#F28B82;color:#F28B82}
+  .av-warn{grid-column:1/-1;font-size:11.5px;color:#E8B04B;margin:-2px 0 0}
+  .st-ins{display:grid;gap:10px;border-top:1px dashed var(--line2);padding-top:12px}
+  .inp select{flex:1;min-width:0;width:0;background:none;border:0;color:var(--text);font:inherit;font-size:14px;padding:10px 12px;outline:none;cursor:pointer}
+  .inp select option{background:#1A1A1A;color:var(--text)}
+  .metas{display:grid;gap:8px}
+  .meta-row{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;align-items:center}
+  .meta-row b{font-family:var(--mono);font-size:11px;color:var(--peach);text-align:center}
+  .err{color:#F28B82;font-size:12px;min-height:0}
+  .divider{border:0;border-top:1px solid var(--line);margin:2px 0}
+  .actions{display:flex;gap:8px;flex-wrap:wrap}
+  .btn.sm{padding:8px 14px;font-size:13px;background:none;color:var(--text);cursor:pointer}
+  .btn.sm.primary{background:var(--orange);color:#0B0B0B}
+  .btn.sm[disabled]{opacity:.5;cursor:wait}
+  .out{display:grid;gap:16px;min-width:0}
+  .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+  @media (max-width:1100px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .kpi{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;min-width:0}
+  .kpi span{display:block;font-size:12px;color:var(--muted)}
+  .kpi b{display:block;font-size:clamp(17px,1.7vw,22px);white-space:nowrap;letter-spacing:-.02em;margin-top:4px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+  .kpi small{display:block;font-size:12px;color:var(--dim);margin-top:2px}
+  .kpi{position:relative}
+  .info{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;margin-left:4px;padding:0;border-radius:50%;border:1px solid var(--line2);background:none;color:var(--muted);font:italic 700 10px/1 Georgia,serif;cursor:pointer;vertical-align:1px}
+  .info:hover,.info[aria-expanded="true"]{border-color:var(--orange);color:var(--orange)}
+  .pop{position:absolute;z-index:20;top:calc(100% + 6px);right:0;width:min(280px,80vw);background:var(--surface2);border:1px solid var(--line2);border-radius:10px;padding:12px 14px;font-size:13px;line-height:1.5;color:#BDBDBD;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+  .kpi b.long{font-size:clamp(15px,1.35vw,19px)}
+  .kpi.hl{border-color:#3a2a20}
+  .kpi.hl b{color:var(--orange)}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;min-width:0}
+  .card-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+  .basis{font-size:12px;color:var(--muted)}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:#BDBDBD;margin-bottom:8px}
+  .legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+  .legend i.dash{height:0;border-top:2px dashed var(--meta);background:none}
+  .chart-box{position:relative;height:clamp(280px,42vw,420px)}
+  .metas-out{display:grid;gap:8px}
+  .mo{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--surface2)}
+  .mo .tag{white-space:nowrap}
+  .mo p{margin:0;font-size:14px}
+  .mo p small{display:block;color:var(--muted);font-size:12px}
+  .mo .when{font-family:var(--mono);font-size:12px;color:var(--text);text-align:right;white-space:nowrap}
+  .mo.miss .when{color:var(--muted)}
+  @media (max-width:560px){.mo{grid-template-columns:auto minmax(0,1fr)}.mo .when{grid-column:2;text-align:left}}
+  .tbl-wrap{overflow:auto;max-height:520px;border:1px solid var(--line);border-radius:10px}
+  table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+  th,td{padding:7px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+  th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+  thead th{position:sticky;top:0;background:var(--surface2);font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;white-space:normal;vertical-align:bottom;line-height:1.35;text-transform:uppercase;color:var(--muted);font-weight:500}
+  tbody tr:hover td{background:#171717}
+  tr.hit td{background:#1d1612}
+  tr.hit td:first-child{box-shadow:inset 3px 0 0 var(--meta)}
+  .note{font-size:12px;color:var(--dim);line-height:1.6;margin:0}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--surface2);border:1px solid var(--line2);color:var(--text);padding:10px 16px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:100}
+  .toast.show{opacity:1;transform:translateX(-50%)}
+</style>
+</head>
+<body>
+
+<div class="navbar">
+  <div class="bar sim-bar">
+    <a href="../../../index.html#/pt" aria-label="Bergforce, início"><img class="logo" src="../../../assets/img/logo.svg" alt="Bergforce"></a>
+    <a class="yt" href="../../../index.html#/pt/falando-sobre-investimentos"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#EE7430" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg><span>Falando Sobre Investimentos</span></a>
+  </div>
+</div>
+
+<main class="wrap">
+  <div class="sim-head">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="../../../index.html#/pt">Início</a><span class="sep">/</span><a href="../../../index.html#/pt/falando-sobre-investimentos">Falando Sobre Investimentos</a><span class="sep">/</span><span>Simulador de Investimentos</span></nav>
+    <h1 class="page-title">Simulador de Investimentos</h1>
+    <p class="page-desc">Simule mês a mês a evolução do seu patrimônio com aporte inicial, aportes mensais, rentabilidade e inflação. Marque até 4 metas e veja quando cada uma é atingida.</p>
+    <p class="page-sub">Os cálculos rodam no seu navegador. Nenhum dado é enviado.</p>
+  </div>
+
+  <div class="sim">
+    <form class="panel form" id="form" novalidate autocomplete="off">
+      <h2>Parâmetros</h2>
+      <div class="stages" aria-roledescription="carrossel" aria-label="Etapas da simulação">
+        <div class="st-head">
+          <b id="stTitle">Etapa 1 de 1</b>
+          <div class="st-nav">
+            <button type="button" id="stPrev" aria-label="Etapa anterior">‹</button>
+            <div class="dots" id="stDots"></div>
+            <button type="button" id="stNext" aria-label="Próxima etapa">›</button>
+          </div>
+        </div>
+        <div class="slide" id="stSlide" aria-live="polite">
+          <div class="fld">
+            <label for="inicial" id="inicialLbl">Aporte inicial</label>
+            <div class="inp"><span>R$</span><input id="inicial" inputmode="decimal" data-money></div>
+          </div>
+          <div class="fld">
+            <label for="mensal">Aporte mensal</label>
+            <div class="inp"><span>R$</span><input id="mensal" inputmode="decimal" data-money></div>
+          </div>
+          <div class="row2">
+            <div class="fld">
+              <label for="anual">Aporte anual</label>
+              <div class="inp"><span>R$</span><input id="anual" inputmode="decimal" data-money placeholder="opcional"></div>
+            </div>
+            <div class="fld">
+              <label for="mesAnual">No mês de</label>
+              <div class="inp"><select id="mesAnual">
+                <option value="1">Janeiro</option><option value="2">Fevereiro</option><option value="3">Março</option>
+                <option value="4">Abril</option><option value="5">Maio</option><option value="6">Junho</option>
+                <option value="7">Julho</option><option value="8">Agosto</option><option value="9">Setembro</option>
+                <option value="10">Outubro</option><option value="11">Novembro</option><option value="12">Dezembro</option>
+              </select></div>
+            </div>
+          </div>
+          <div class="row2">
+            <div class="fld">
+              <label for="taxa">Rentabilidade anual</label>
+              <div class="inp"><input id="taxa" inputmode="decimal"><span>% a.a.</span></div>
+            </div>
+            <div class="fld">
+              <label for="inflacao">Inflação anual</label>
+              <div class="inp"><input id="inflacao" inputmode="decimal" placeholder="opc."><span>% a.a.</span></div>
+            </div>
+          </div>
+          <div class="row2">
+            <div class="fld">
+              <label for="anos">Duração</label>
+              <div class="inp"><input id="anos" inputmode="numeric"><span>anos</span></div>
+            </div>
+          </div>
+          <p class="st-sum" id="stSum"></p>
+        </div>
+        <div class="actions" id="stActions">
+          <button type="button" class="btn sm" id="stAdd">+ Adicionar etapa</button>
+          <button type="button" class="btn sm" id="stClone">Clonar esta etapa</button>
+          <button type="button" class="btn sm" id="stDel">Remover esta etapa</button>
+        </div>
+        <!-- Escolha da posição ao adicionar ou clonar uma etapa -->
+        <div class="st-ins" id="stIns" hidden>
+          <div class="fld">
+            <label for="stPos" id="stInsLbl">Onde colocar a nova etapa?</label>
+            <div class="inp"><select id="stPos"></select></div>
+          </div>
+          <div class="actions">
+            <button type="button" class="btn sm primary" id="stOk">Inserir</button>
+            <button type="button" class="btn sm" id="stCancel">Cancelar</button>
+          </div>
+        </div>
+      </div>
+      <p class="st-total" id="stTotal"></p>
+
+      <!-- Aportes avulsos: valores únicos em um mês/ano específico, valem para qualquer etapa -->
+      <div class="avs">
+        <h2>Aportes avulsos (opcional)</h2>
+        <p class="note" style="margin:0">Valores únicos que entram uma vez, no mês que você escolher (ex.: venda de um bem, herança, bônus).</p>
+        <div id="avList" class="av-list"></div>
+        <div class="actions"><button type="button" class="btn sm" id="avAdd">+ Adicionar aporte avulso</button></div>
+      </div>
+
+      <div class="fld">
+        <label for="idade">Idade atual</label>
+        <div class="inp"><input id="idade" inputmode="numeric" placeholder="opcional"><span>anos</span></div>
+      </div>
+      <div class="fld">
+        <label for="inicio">Início</label>
+        <div class="inp"><input id="inicio" type="month"></div>
+      </div>
+      <div class="fld">
+        <label>Aporte feito no</label>
+        <div class="seg" role="group" aria-label="Momento do aporte">
+          <button type="button" data-momento="fim" aria-pressed="true">Fim do mês</button>
+          <button type="button" data-momento="inicio" aria-pressed="false">Início do mês</button>
+        </div>
+      </div>
+
+      <hr class="divider">
+      <label class="chk off" id="realWrap"><input type="checkbox" id="real" disabled>
+        <span>Descontar a inflação (valores de hoje)<small>Habilitado quando a inflação é informada.</small></span></label>
+      <label class="chk off" id="reajWrap"><input type="checkbox" id="reajuste" disabled>
+        <span>Reajustar o aporte mensal pela inflação<small>Começa no valor digitado em cada etapa e é corrigido pela inflação da etapa a cada 12 meses.</small></span></label>
+
+      <hr class="divider">
+      <h2 id="metasTitle">Metas de saldo (opcional)</h2>
+      <p class="note" id="metasNote" style="margin:-6px 0 0"></p>
+      <div class="metas" id="metas">
+        <div class="meta-row"><b>1</b><div class="inp"><span>R$</span><input data-meta inputmode="decimal" data-money placeholder="ex.: 250.000,00" aria-label="Meta 1"></div></div>
+        <div class="meta-row"><b>2</b><div class="inp"><span>R$</span><input data-meta inputmode="decimal" data-money placeholder="opcional" aria-label="Meta 2"></div></div>
+        <div class="meta-row"><b>3</b><div class="inp"><span>R$</span><input data-meta inputmode="decimal" data-money placeholder="opcional" aria-label="Meta 3"></div></div>
+        <div class="meta-row"><b>4</b><div class="inp"><span>R$</span><input data-meta inputmode="decimal" data-money placeholder="opcional" aria-label="Meta 4"></div></div>
+      </div>
+      <div class="actions"><button type="button" class="btn sm" id="clearMetas">Limpar metas</button></div>
+      <p class="err" id="err" role="alert"></p>
+      <div class="actions">
+        <button type="button" class="btn sm" id="share">Copiar link da simulação</button>
+        <button type="button" class="btn sm" id="reset">Limpar</button>
+      </div>
+    </form>
+
+    <div class="out">
+      <div class="kpis" id="kpis"></div>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Evolução do patrimônio</h2>
+          <div class="seg" role="group" aria-label="O que mostrar no gráfico">
+            <button type="button" data-chart="saldo" aria-pressed="true">Saldo</button>
+            <button type="button" data-chart="renda" aria-pressed="false">Rendimento mensal</button>
+          </div>
+        </div>
+        <div class="card-head" style="margin-top:-4px">
+          <div class="legend" id="legend" style="margin:0"></div>
+          <span class="basis" id="basis1"></span>
+        </div>
+        <div class="chart-box"><canvas id="chart" role="img" aria-label="Gráfico da evolução do saldo e do total investido ao longo do tempo"></canvas></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Tabela</h2>
+          <div class="seg" role="group" aria-label="Visão da tabela">
+            <button type="button" data-view="anual" aria-pressed="true">Anual</button>
+            <button type="button" data-view="mensal" aria-pressed="false">Mensal</button>
+          </div>
+        </div>
+        <div class="tbl-wrap"><table id="tbl"></table></div>
+        <div class="card-head" style="margin:14px 0 0">
+          <span class="basis">Exportar a simulação completa (mês a mês)</span>
+          <div class="actions">
+            <button type="button" class="btn sm primary" id="xlsx">Excel</button>
+            <button type="button" class="btn sm" id="csv">CSV</button>
+            <button type="button" class="btn sm" id="pdf">PDF</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="metasCard" hidden>
+        <div class="card-head"><h2 id="metasCardTitle">Metas</h2><span class="basis" id="basis2"></span></div>
+        <div class="metas-out" id="metasOut"></div>
+      </section>
+
+      <p class="note">Simulação educativa, não é recomendação de investimento. A rentabilidade anual é convertida na taxa mensal equivalente, (1 + a)<sup>1/12</sup> − 1, e considerada constante. Não considera Imposto de Renda, IOF, taxas de administração ou custódia. Rentabilidade passada não garante rentabilidade futura.</p>
+    </div>
+  </div>
+</main>
+
+<footer><div class="wrap foot"><div><img class="logo-small" src="../../../assets/img/logo.svg" alt="Bergforce"><p>© 2026 Lindemberg Venancio. Conteúdo independente.</p></div></div></footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const MESES = ["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
+const BRL = new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"});
+const BRL0 = new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL",maximumFractionDigits:0});
+const NUM2 = new Intl.NumberFormat("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
+const PCT = new Intl.NumberFormat("pt-BR",{maximumFractionDigits:2});
+const fmt = v => BRL.format(v);
+function compact(v){
+  const a=Math.abs(v);
+  if(a>=1e9) return "R$ "+PCT.format(v/1e9)+" bi";
+  if(a>=1e6) return "R$ "+PCT.format(v/1e6)+" mi";
+  if(a>=1e3) return "R$ "+PCT.format(Math.round(v/1e2)/10)+" mil";
+  return BRL0.format(v);
+}
+
+/* Lê números no formato brasileiro (1.234,56) ou com ponto decimal (5.5) */
+function parseNum(s){
+  s=String(s??"").trim().replace(/[R$\s%]/g,"");
+  if(!s) return null;
+  if(s.includes(",")) s=s.replace(/\./g,"").replace(",",".");
+  else if(/^-?\d{1,3}(\.\d{3})+$/.test(s)) s=s.replace(/\./g,"");
+  const n=Number(s);
+  return Number.isFinite(n)?n:NaN;
+}
+
+let momento="fim", view="anual", chartMode="saldo", chart=null, sim=null;
+/* Cada modo do gráfico tem suas próprias metas: saldo acumulado ou rendimento do mês */
+const MODE={
+  saldo:{key:"saldo",title:"Metas de saldo",ex:"ex.: 250.000,00",q:"meta",
+    note:"Digite até 4 valores de saldo que você quer alcançar. O gráfico marca onde a curva cruza cada um e o card \"Metas\" mostra quando isso acontece."},
+  renda:{key:"juros",title:"Metas de rendimento mensal",ex:"ex.: 3.000,00",q:"renda",
+    note:"Digite até 4 valores de rendimento por mês que você quer alcançar (ex.: R$ 3.000 de juros por mês). O gráfico marca quando o rendimento mensal chega a cada um."}
+};
+const metaSets={saldo:["","","",""],renda:["","","",""]};
+const metaInputs=()=>[...document.querySelectorAll("[data-meta]")];
+function saveMetas(){ metaSets[chartMode]=metaInputs().map(el=>el.value); }
+function loadMetas(){
+  const M=MODE[chartMode];
+  metaInputs().forEach((el,i)=>{ el.value=metaSets[chartMode][i]||""; formatMoney(el); el.placeholder=i===0?M.ex:"opcional"; });
+  $("metasTitle").textContent=M.title+" (opcional)";
+  $("metasNote").textContent=M.note;
+  $("metasCardTitle").textContent=M.title;
+}
+
+/* ---------- Etapas (carrossel) ----------
+   Cada etapa tem aporte mensal, rentabilidade e duração próprios. O saldo passa de uma etapa
+   para a seguinte; da 2ª em diante o "aporte inicial" vira um aporte extra opcional. */
+const MAX_ETAPAS=8, ST_FIELDS=["inicial","mensal","anual","mesAnual","taxa","inflacao","anos"];
+const DEFAULT_ETAPA={inicial:"10.000,00",mensal:"1.000,00",anual:"",mesAnual:"12",taxa:"10",inflacao:"",anos:"20"};
+
+/* Aportes avulsos: lista global de {mes:"AAAA-MM", valor:"1.000,00"} */
+let avulsos=[];
+function renderAv(){
+  $("avList").innerHTML=avulsos.map((a,k)=>`<div class="av-row" data-av="${k}">
+      <div class="inp"><input type="month" data-av-mes value="${a.mes}" aria-label="Mês do aporte avulso ${k+1}"></div>
+      <div class="inp"><span>R$</span><input data-av-val data-money inputmode="decimal" value="${a.valor}" placeholder="valor" aria-label="Valor do aporte avulso ${k+1}"></div>
+      <button type="button" class="av-del" data-av-del aria-label="Remover aporte avulso ${k+1}">×</button>
+      <p class="av-warn" hidden></p>
+    </div>`).join("");
+}
+function avWarnings(){
+  // Avisa quando o mês do aporte avulso fica fora do período simulado (ele seria ignorado)
+  if(!sim) return;
+  const first=sim.rows[0], last=sim.rows[sim.rows.length-1];
+  const ini=first.y*12+first.mo, fim=last.y*12+last.mo;
+  document.querySelectorAll(".av-row").forEach(row=>{
+    const a=avulsos[+row.dataset.av], w=row.querySelector(".av-warn");
+    let msg="";
+    if(a.mes){ const [y,mo]=a.mes.split("-").map(Number), v=y*12+mo-1;
+      if(v<ini||v>fim) msg=`Fora do período simulado (${dateLabel(first)} a ${dateLabel(last)}): não será considerado.`; }
+    else if(a.valor) msg="Escolha o mês deste aporte.";
+    w.textContent=msg; w.hidden=!msg;
+  });
+}
+let etapas=[{...DEFAULT_ETAPA}], cur=0;
+function saveStage(){ ST_FIELDS.forEach(k=>etapas[cur][k]=$(k).value); }
+function showStage(idx,dir){
+  cur=Math.max(0,Math.min(idx,etapas.length-1));
+  ST_FIELDS.forEach(k=>$(k).value=etapas[cur][k]??"");
+  if(!$("mesAnual").value) $("mesAnual").value="12";
+  ["inicial","mensal","anual"].forEach(k=>formatMoney($(k)));
+  $("inicialLbl").textContent = cur===0 ? "Aporte inicial" : "Aporte extra no início da etapa";
+  $("inicial").placeholder = cur===0 ? "" : "opcional";
+  $("stTitle").textContent=`Etapa ${cur+1} de ${etapas.length}`;
+  $("stPrev").disabled=cur===0; $("stNext").disabled=cur===etapas.length-1;
+  $("stDots").innerHTML=etapas.map((_,k)=>`<button type="button" aria-label="Ir para a etapa ${k+1}" aria-current="${k===cur}" data-st="${k}"></button>`).join("");
+  $("stAdd").hidden=etapas.length>=MAX_ETAPAS;
+  $("stClone").hidden=etapas.length>=MAX_ETAPAS;
+  $("stDel").hidden=etapas.length<=1;
+  if(dir){ const s=$("stSlide"); s.style.setProperty("--dx",(dir>0?16:-16)+"px"); s.classList.remove("anim"); void s.offsetWidth; s.classList.add("anim"); }
+}
+function goStage(idx){ if(idx===cur) return; if(insMode) closeInsert(); saveStage(); const d=idx>cur?1:-1; showStage(idx,d); }
+function stageSummary(){
+  // Resumo da etapa atual e do período total, com idades quando informadas
+  if(!sim){ $("stSum").textContent=""; $("stTotal").textContent=""; return; }
+  const {p}=sim, ida=p.idade;
+  let ini=0; for(let k=0;k<cur;k++) ini+=p.etapas[k].anos;
+  const e=p.etapas[cur]; if(!e) return;
+  const fim=ini+e.anos;
+  $("stSum").textContent=`Do ano ${ini} ao ano ${fim} da simulação`+(ida!==null?` · dos ${ida+ini} aos ${ida+fim} anos de idade`:"");
+  $("stTotal").innerHTML=`Período total: <b>${p.anos} anos</b>`+(etapas.length>1?` em ${etapas.length} etapas`:"")+(ida!==null?` · você terá <b>${ida+p.anos} anos</b> no fim`:"");
+}
+
+function readParams(){
+  saveStage();
+  const errs=[];
+  const chk=(raw,{min=-Infinity,max=Infinity,req=true,name})=>{
+    const v=parseNum(raw);
+    if(v===null){ if(req) errs.push(`Informe ${name}.`); return null; }
+    if(Number.isNaN(v)||v<min||v>max){ errs.push(`${name[0].toUpperCase()+name.slice(1)} inválido(a).`); return null; }
+    return v;
+  };
+  const get=(id,o)=>chk($(id).value,o);
+  const list=etapas.map((e,k)=>{
+    const pre=etapas.length>1?`na etapa ${k+1} `:"";
+    return {
+      inicial:chk(e.inicial,{min:0,req:false,name:(k?"o aporte extra ":"o aporte inicial ")+pre}) ?? 0,
+      mensal:chk(e.mensal,{min:0,req:false,name:"o aporte mensal "+pre}) ?? 0,
+      anual:chk(e.anual,{min:0,req:false,name:"o aporte anual "+pre}) ?? 0,
+      mesAnual:Math.min(12,Math.max(1,parseInt(e.mesAnual,10)||12)),
+      taxa:chk(e.taxa,{min:-90,max:500,name:"a rentabilidade anual "+pre}) ?? 0,
+      inflacao:chk(e.inflacao,{min:-50,max:500,req:false,name:"a inflação anual "+pre}),
+      anos:Math.round(chk(e.anos,{min:1,max:80,name:"a duração "+pre}) ?? 1)
+    };
+  });
+  const total=list.reduce((a,e)=>a+e.anos,0);
+  if(total>80) errs.push("O período total das etapas passa de 80 anos.");
+  const idade=get("idade",{min:0,max:120,req:false,name:"a idade atual"});
+  const avs=avulsos.map((a,k)=>({mes:a.mes,valor:chk(a.valor,{min:0,req:false,name:`o aporte avulso ${k+1}`})}))
+    .filter(a=>a.mes&&a.valor>0);
+  const p={
+    etapas:list,
+    avulsos:avs,
+    inicial:list[0].inicial,
+    anos:total,
+    idade: idade===null?null:Math.floor(idade),
+    momento,
+    inicio:$("inicio").value || isoMonth(new Date()),
+    metas:[...document.querySelectorAll("[data-meta]")].map((el,i)=>{
+      const v=parseNum(el.value);
+      if(v===null) return null;
+      if(Number.isNaN(v)||v<=0){ errs.push(`Meta ${i+1} inválida.`); return null; }
+      return v;
+    })
+  };
+  // Inflação é por etapa; "temInf" = alguma etapa informou inflação diferente de zero
+  const temInf = list.some(e=>e.inflacao!==null&&e.inflacao!==0);
+  const infs=[...new Set(list.map(e=>e.inflacao??0))];
+  p.temInf = temInf;
+  p.infUnica = infs.length===1 ? infs[0] : null;   // mesma inflação em todas as etapas
+  p.real = temInf && $("real").checked;
+  p.reajuste = temInf && $("reajuste").checked;
+  return {p,errs};
+}
+const isoMonth = d => d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
+
+/* Simulação mês a mês. Mês 0 = data de início, com o aporte inicial. */
+function simulate(p){
+  const [y0,m0] = p.inicio.split("-").map(Number);
+  const rows=[], starts=[];
+  // defl = índice de preços acumulado (inflação de cada etapa, mês a mês), usado para "valores de hoje"
+  // Aportes avulsos somados por mês do calendário ("AAAA-MM")
+  const avMap={};
+  (p.avulsos||[]).forEach(a=>{ avMap[a.mes]=(avMap[a.mes]||0)+a.valor; });
+  const key=(y,mo)=>y+"-"+String(mo+1).padStart(2,"0");
+  // Avulso no próprio mês de início entra junto com o aporte inicial (mês 0)
+  const av0=avMap[key(y0,m0-1)]||0;
+  let saldo=p.inicial+av0, investido=p.inicial+av0, jurosAc=0, m=0, i=0, iInf=0, defl=1;
+  rows.push({m:0,y:y0,mo:m0-1,etapa:1,aporte:p.inicial+av0,mensal:0,anual:0,avulso:av0,extra:p.inicial,juros:0,investido,jurosAc,saldo,defl:1});
+  p.etapas.forEach((e,k)=>{
+    i = Math.pow(1+e.taxa/100,1/12)-1;
+    iInf = Math.pow(1+(e.inflacao||0)/100,1/12)-1;
+    starts.push(m);
+    // Reajuste: aporte mensal e anual começam no valor digitado na etapa e, a cada 12 meses dentro
+    // da etapa, são corrigidos pela inflação anual da etapa (ex.: 5.000 → 5.250 no 13º mês com 5% a.a.)
+    let fator=1;
+    for(let j=1;j<=e.anos*12;j++){
+      m++;
+      if(p.reajuste && j>1 && (j-1)%12===0) fator*=1+(e.inflacao||0)/100;
+      defl*=1+iInf;
+      const idx=(m0-1)+m, y=y0+Math.floor(idx/12), mo=idx%12;
+      // Aporte extra das etapas 2+ entra no primeiro mês da etapa, antes dos juros
+      const extra = (k>0&&j===1) ? e.inicial : 0;
+      saldo+=extra;
+      const mensal = e.mensal*fator;
+      const anual  = (e.anual>0 && mo===e.mesAnual-1) ? e.anual*fator : 0;
+      const avulso = avMap[key(y,mo)]||0;
+      const aporte = mensal+anual+avulso;   // segue a regra de início/fim do mês
+      let juros;
+      if(p.momento==="inicio"){ saldo+=aporte; juros=saldo*i; saldo+=juros; }
+      else { juros=saldo*i; saldo+=juros+aporte; }
+      investido+=aporte+extra; jurosAc+=juros;
+      rows.push({m,y,mo,etapa:k+1,aporte:aporte+extra,mensal,anual,avulso,extra,juros,investido,jurosAc,saldo,defl});
+    }
+  });
+  return {rows,i,iInf,starts};
+}
+/* Idade aproximada no mês m (anos completos a partir da idade atual) */
+const ageAt = m => sim&&sim.p.idade!==null ? sim.p.idade+Math.floor(m/12) : null;
+const ageTxt = m => { const a=ageAt(m); return a===null?"":` · aos ${a} anos`; };
+
+/* Valores exibidos: nominais ou descontados da inflação (poder de compra da data de início) */
+const shown = (r,k,real) => real ? r[k]/r.defl : r[k];
+const dateLabel = r => MESES[r.mo]+"/"+r.y;
+function dur(m){ const a=Math.floor(m/12), r=m%12; return [a?a+(a===1?" ano":" anos"):"", r?r+(r===1?" mês":" meses"):""].filter(Boolean).join(" e ")||"no início"; }
+function durShort(m){ const a=Math.floor(m/12), r=m%12; return (a?a+"a":"")+(a&&r?" ":"")+(r?r+"m":"")||"0m"; }
+
+function findHits(rows,metas,real,key){
+  return metas.map((v,k)=>{
+    if(v===null) return null;
+    // No mês 0 não há rendimento, então metas de rendimento só contam a partir do mês 1
+    const r=rows.find(r=>(key==="saldo"||r.m>0)&&shown(r,key,real)>=v);
+    return {k,v,row:r||null};
+  }).filter(Boolean);
+}
+
+function run(){
+  const {p,errs}=readParams();
+  $("err").textContent=errs.join(" ");
+  if(errs.length) return;
+  const {rows,i,iInf,starts}=simulate(p);
+  saveMetas();
+  const hits=findHits(rows,p.metas,p.real,MODE[chartMode].key);
+  sim={p,rows,i,iInf,hits,starts};
+  stageSummary(); avWarnings(); renderKpis(); renderChart(); renderMetas(); renderTable();
+}
+
+function basisText(){
+  const {p}=sim;
+  if(p.real) return p.infUnica!==null
+    ? "Valores de hoje (descontada a inflação de "+PCT.format(p.infUnica)+"% a.a.)"
+    : "Valores de hoje (descontada a inflação de cada etapa)";
+  return "Valores nominais";
+}
+
+function renderKpis(){
+  const {p,rows,i}=sim, last=rows[rows.length-1], R=p.real;
+  const saldo=shown(last,"saldo",R), inv=shown(last,"investido",R), juros=saldo-inv;
+  const renda=last.saldo*i/(R?last.defl:1);
+  const eFim=p.etapas[p.etapas.length-1];
+  const realRate = eFim.inflacao!==null ? ((1+eFim.taxa/100)/(1+eFim.inflacao/100)-1)*100 : null;
+  const nE=p.etapas.length;
+  $("kpis").innerHTML=`
+    <div class="kpi hl"><span>Saldo final</span><b>${BRL0.format(saldo)}</b><small>em ${dateLabel(last)}${ageTxt(last.m)}${R?" · valores de hoje":""}</small></div>
+    <div class="kpi"><span>Total investido</span><b>${BRL0.format(inv)}</b><small>${p.anos*12} meses${nE>1?` em ${nE} etapas`:""}</small></div>
+    <div class="kpi"><span>Juros ganhos</span><b>${BRL0.format(juros)}</b><small>${saldo>0?PCT.format(juros/saldo*100)+"% do saldo final":"—"}</small></div>
+    <div class="kpi"><span>Rendimento Mensal <button type="button" class="info" aria-expanded="false" aria-label="O que é o rendimento mensal?">i</button></span><b>${BRL0.format(renda)}</b>
+      <div class="pop" role="tooltip" hidden>É quanto o saldo final rende em um mês (saldo final × ${PCT.format(i*100)}% a.m.${nE>1?", taxa da última etapa":""}). Mostra quanto você poderia sacar por mês, só dos rendimentos, sem diminuir o valor acumulado, se parasse de aportar no fim do período.${realRate!==null?`<br><br>Ganho real: ${PCT.format(realRate)}% a.a. (rentabilidade descontada a inflação).`:""}</div></div>`;
+  // Valores com 8+ dígitos (dezenas de milhões) usam fonte menor para caber no card
+  document.querySelectorAll(".kpi b").forEach(b=>b.classList.toggle("long",b.textContent.length>12));
+  $("basis1").textContent=basisText();
+  $("basis2").textContent=basisText();
+}
+
+const metaPlugin={
+  id:"metas",
+  afterDatasetsDraw(c){
+    if(!sim) return;
+    const {ctx,chartArea:a,scales:{x,y}}=c;
+    ctx.save();
+    // Divisões entre etapas: linha vertical discreta com o nome da etapa junto ao eixo
+    if(sim.starts.length>1){
+      ctx.font="500 11px 'JetBrains Mono', monospace"; ctx.textBaseline="top";
+      sim.starts.forEach((m,k)=>{
+        const px=x.getPixelForValue(m);
+        if(k>0){ ctx.strokeStyle="#4a4a4a"; ctx.lineWidth=1; ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(px,a.top); ctx.lineTo(px,a.bottom); ctx.stroke(); }
+        // Com muitas etapas ou etapas curtas, o rótulo encurta para "E3" (ou some) para não sobrepor
+        const nx = k+1<sim.starts.length ? x.getPixelForValue(sim.starts[k+1]) : a.right, wSeg=nx-px;
+        const lbl = wSeg>=62 ? `Etapa ${k+1}` : wSeg>=24 ? `E${k+1}` : "";
+        ctx.fillStyle="#8C8C8C"; if(lbl) ctx.fillText(lbl, px+5, a.top+4);
+      });
+    }
+    const above=sim.hits.filter(h=>y.getPixelForValue(h.v)<a.top-1);
+    if(above.length){
+      ctx.font="500 11px 'JetBrains Mono', monospace"; ctx.fillStyle="#8C8C8C"; ctx.textBaseline="top"; ctx.textAlign="right";
+      ctx.fillText("↑ acima do gráfico: "+above.map(h=>`Meta ${h.k+1} · ${compact(h.v)}`).join(", "), a.right-4, a.top+(sim.starts.length>1?20:4));
+      ctx.textAlign="left";
+    }
+    sim.hits.forEach(h=>{
+      const py=y.getPixelForValue(h.v);
+      if(py<a.top-1||py>a.bottom+1) return;
+      ctx.setLineDash([5,5]); ctx.lineWidth=1.5; ctx.strokeStyle="rgba(235,195,163,.55)";
+      ctx.beginPath(); ctx.moveTo(a.left,py); ctx.lineTo(a.right,py); ctx.stroke();
+      ctx.font="500 11px 'JetBrains Mono', monospace"; ctx.fillStyle="#BDBDBD"; ctx.textBaseline="bottom";
+      ctx.fillText(`Meta ${h.k+1} · ${compact(h.v)}`, a.left+6, py-4);
+      if(h.row){
+        const px=x.getPixelForValue(h.row.m);
+        ctx.strokeStyle="rgba(235,195,163,.35)"; ctx.beginPath(); ctx.moveTo(px,py); ctx.lineTo(px,a.bottom); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath(); ctx.arc(px,py,5.5,0,Math.PI*2); ctx.fillStyle="#EBC3A3"; ctx.fill();
+        ctx.lineWidth=2; ctx.strokeStyle="#141414"; ctx.stroke();
+        const age=ageAt(h.row.m), label=durShort(h.row.m)+(age!==null?` · ${age} anos`:"");
+        ctx.fillStyle="#EDEDED"; ctx.textBaseline="top";
+        const w=ctx.measureText(label).width;
+        const tx=Math.min(px+8, a.right-w-2);
+        ctx.fillText(label, tx, py+6);
+      }
+    });
+    ctx.restore();
+  }
+};
+
+function renderChart(){
+  const {p,rows,hits}=sim, R=p.real, n=p.anos*12;
+  const saldo=rows.map(r=>({x:r.m,y:shown(r,"saldo",R)}));
+  const inv=rows.map(r=>({x:r.m,y:shown(r,"investido",R)}));
+  const step = n<=120?12: n<=360?24: n<=600?60:120;
+  const renda = chartMode==="renda";
+  const rendaData=rows.map(r=>({x:r.m,y:shown(r,"juros",R)}));
+  // Metas muito acima do valor final não esticam o eixo (achatariam a curva); aparecem como seta no topo
+  const maxSerie=Math.max(...(renda?rendaData:saldo).map(d=>d.y));
+  const maxMeta=Math.max(0,...hits.filter(h=>h.v<=maxSerie*1.6).map(h=>h.v));
+  const sw=(c,t,dash)=>`<span><i ${dash?'class="dash"':`style="background:${c}"`}></i>${t}</span>`;
+  $("legend").innerHTML = (renda
+    ? sw("var(--saldo)","Rendimento do mês (juros gerados no mês)")
+    : sw("var(--saldo)","Saldo")+sw("var(--investido)","Total investido")) + (hits.length?sw("","Metas",true):"");
+  const cfg={
+    type:"line",
+    data:{datasets: renda ? [
+      {label:"Rendimento do mês",data:rendaData,borderColor:"#E0682A",backgroundColor:"rgba(224,104,42,.14)",fill:"origin",borderWidth:2,pointRadius:0,pointHoverRadius:5,pointHoverBorderWidth:2,pointHoverBorderColor:"#141414",pointHoverBackgroundColor:"#E0682A",tension:0}
+    ] : [
+      {label:"Saldo",data:saldo,borderColor:"#E0682A",backgroundColor:"rgba(224,104,42,.14)",fill:"origin",borderWidth:2,pointRadius:0,pointHoverRadius:5,pointHoverBorderWidth:2,pointHoverBorderColor:"#141414",pointHoverBackgroundColor:"#E0682A",tension:0},
+      {label:"Total investido",data:inv,borderColor:"#3B88D6",backgroundColor:"rgba(59,136,214,.12)",fill:"origin",borderWidth:2,pointRadius:0,pointHoverRadius:5,pointHoverBorderWidth:2,pointHoverBorderColor:"#141414",pointHoverBackgroundColor:"#3B88D6",tension:0}
+    ]},
+    options:{
+      maintainAspectRatio:false, animation:false, parsing:false, normalized:true,
+      interaction:{mode:"index",intersect:false},
+      layout:{padding:{right:8}},
+      scales:{
+        x:{type:"linear",min:0,max:n,grid:{color:"#1f1f1f"},border:{color:"#303030"},
+           ticks:{stepSize:step,color:"#8C8C8C",font:{family:"JetBrains Mono",size:11},callback:v=>p.idade!==null?String(p.idade+v/12):(v===0?"0":(v/12)+"a")},
+           title:{display:true,text:p.idade!==null?"Idade":"Tempo",color:"#5E5E5E",font:{size:11}}},
+        y:{beginAtZero:true,suggestedMax:maxMeta*1.08,grid:{color:"#1f1f1f"},border:{display:false},
+           ticks:{color:"#8C8C8C",font:{family:"JetBrains Mono",size:11},callback:v=>compact(v),maxTicksLimit:7}}
+      },
+      plugins:{
+        legend:{display:false},
+        tooltip:{backgroundColor:"#1A1A1A",borderColor:"#303030",borderWidth:1,titleColor:"#EDEDED",bodyColor:"#BDBDBD",footerColor:"#8C8C8C",
+          padding:10,boxPadding:4,usePointStyle:true,titleFont:{family:"Inter",weight:"600"},
+          callbacks:{
+            title:it=>{const r=rows[it[0].dataIndex]; return `${dateLabel(r)} · mês ${r.m} (${durShort(r.m)})${ageTxt(r.m)}${p.etapas.length>1?` · etapa ${r.etapa}`:""}`;},
+            label:it=>` ${it.dataset.label}: ${fmt(it.parsed.y)}`,
+            footer:it=>{const r=rows[it[0].dataIndex];
+              const base = renda
+                ? [`Saldo: ${fmt(shown(r,"saldo",R))}`, `Aporte do mês: ${fmt(shown(r,"aporte",R))}`]
+                : [`Rendimento do mês: ${fmt(shown(r,"juros",R))}`, `Juros acumulados: ${fmt(shown(r,"saldo",R)-shown(r,"investido",R))}`];
+              // Destaca quando o mês teve aporte anual, avulso ou extra de início de etapa
+              if(r.anual>0) base.push(`Aporte anual: ${fmt(shown(r,"anual",R))}`);
+              if(r.avulso>0) base.push(`Aporte avulso: ${fmt(shown(r,"avulso",R))}`);
+              if(r.m>0&&r.extra>0) base.push(`Aporte extra da etapa: ${fmt(shown(r,"extra",R))}`);
+              return base;}
+          }}
+      }
+    },
+    plugins:[metaPlugin]
+  };
+  Chart.defaults.font.family="Inter, system-ui, sans-serif";
+  ["x","y"].forEach(k=>cfg.options.scales[k].ticks.font.family="'JetBrains Mono', ui-monospace, Consolas, monospace");
+  if(chart) chart.destroy();
+  chart=new Chart($("chart"),cfg);
+}
+
+function renderMetas(){
+  const {hits,p}=sim;
+  $("metasCard").hidden=!hits.length;
+  $("metasOut").innerHTML=hits.map(h=>{
+    if(!h.row) {
+      const last=sim.rows[sim.rows.length-1];
+      const fim=shown(last,MODE[chartMode].key,p.real);
+      const txt=chartMode==="renda" ? `No último mês o rendimento foi ${fmt(fim)}` : `Faltam ${fmt(h.v-fim)} no fim do período`;
+      return `<div class="mo miss"><span class="tag">Meta ${h.k+1}</span><p>${fmt(h.v)}${chartMode==="renda"?" por mês":""}<small>${txt}</small></p><span class="when">Não atingida em ${p.anos} anos</span></div>`;
+    }
+    return `<div class="mo"><span class="tag">Meta ${h.k+1}</span><p>${fmt(h.v)}${chartMode==="renda"?" por mês":""}<small>Atingida em ${dateLabel(h.row)}, mês ${h.row.m}${ageTxt(h.row.m)}${p.etapas.length>1?` · etapa ${h.row.etapa}`:""}</small></p><span class="when">${dur(h.row.m)}</span></div>`;
+  }).join("");
+}
+
+function tableRows(){
+  const {rows}=sim;
+  if(view==="mensal") return rows;
+  // Visão anual: agrega aportes e juros de cada ano e mostra o saldo no último mês do ano
+  const out=[rows[0]];
+  for(let k=12;k<rows.length;k+=12){
+    const slice=rows.slice(k-11,k+1), last=rows[k];
+    out.push({...last,aporte:slice.reduce((a,r)=>a+r.aporte,0),juros:slice.reduce((a,r)=>a+r.juros,0),
+      aporteR:slice.reduce((a,r)=>a+r.aporte/r.defl,0),jurosR:slice.reduce((a,r)=>a+r.juros/r.defl,0)});
+  }
+  return out;
+}
+
+function columns(){
+  const R=sim.p.real;
+  const v=(r,k)=>{ if(!R) return r[k]; if(k==="aporte"&&r.aporteR!==undefined) return r.aporteR; if(k==="juros"&&r.jurosR!==undefined) return r.jurosR; return r[k]/r.defl; };
+  return [
+    {h:view==="anual"?"Ano":"Mês",f:r=>view==="anual"?r.m/12:r.m,num:false},
+    {h:"Data",f:r=>dateLabel(r),num:false},
+    ...(sim.p.idade!==null?[{h:"Idade",f:r=>ageAt(r.m),num:false}]:[]),
+    ...(sim.p.etapas.length>1?[{h:"Etapa",f:r=>r.etapa,num:false}]:[]),
+    // Com inflação, o aporte aparece sempre nas duas formas: valor pago e valor descontado da inflação
+    ...(sim.p.temInf ? [
+      {h:view==="anual"?"Aportes no ano":"Aporte",f:r=>r.aporte},
+      {h:view==="anual"?"Aportes (valores de hoje)":"Aporte (valores de hoje)",f:r=>r.aporteR!==undefined?r.aporteR:r.aporte/r.defl}
+    ] : [{h:view==="anual"?"Aportes no ano":"Aporte",f:r=>v(r,"aporte")}]),
+    {h:view==="anual"?"Juros no ano":"Juros do mês",f:r=>v(r,"juros")},
+    {h:"Total investido",f:r=>v(r,"investido")},
+    {h:"Juros acumulados",f:r=>v(r,"saldo")-v(r,"investido")},
+    {h:"Saldo",f:r=>v(r,"saldo")}
+  ];
+}
+
+function renderTable(){
+  const cols=columns(), rs=tableRows();
+  const hitSet=new Set();
+  sim.hits.forEach(h=>{ if(!h.row) return; const target=view==="anual"?Math.ceil(h.row.m/12)*12:h.row.m; hitSet.add(target); });
+  $("tbl").innerHTML=`<thead><tr>${cols.map(c=>`<th>${c.h}</th>`).join("")}</tr></thead><tbody>${
+    rs.map(r=>`<tr class="${hitSet.has(r.m)?"hit":""}">${cols.map(c=>{const x=c.f(r); return `<td>${c.num===false?x:fmt(x)}</td>`;}).join("")}</tr>`).join("")
+  }</tbody>`;
+}
+
+/* ---------- Exportação ---------- */
+function exportRows(){
+  // Sempre mês a mês, com colunas nominais e, se houver inflação, também em valores de hoje
+  const {rows,p}=sim, temInf=p.temInf;
+  // Colunas de texto (Mês, Data, Idade, Etapa) vêm antes; "text" diz quantas são, o resto é dinheiro
+  const temIdade=p.idade!==null, temEtapas=p.etapas.length>1;
+  const head=["Mês","Data"].concat(temIdade?["Idade"]:[],temEtapas?["Etapa"]:[],["Aporte"],temInf?["Aporte em valores de hoje"]:[],["Juros do mês","Total investido","Juros acumulados","Saldo nominal"]);
+  if(temInf) head.push("Saldo em valores de hoje");
+  const body=rows.map(r=>{
+    const a=[r.m,dateLabel(r)].concat(temIdade?[ageAt(r.m)]:[],temEtapas?[r.etapa]:[],[r.aporte],temInf?[r.aporte/r.defl]:[],[r.juros,r.investido,r.saldo-r.investido,r.saldo]);
+    if(temInf) a.push(r.saldo/r.defl);
+    return a;
+  });
+  return {head,body,text:2+(temIdade?1:0)+(temEtapas?1:0)};
+}
+function paramLines(){
+  const {p}=sim;
+  const L=[];
+  let ano=0;
+  p.etapas.forEach((e,k)=>{
+    const im=Math.pow(1+e.taxa/100,1/12)-1;
+    const nome=p.etapas.length>1?`Etapa ${k+1}`:"Etapa única";
+    const idades=p.idade!==null?`, dos ${p.idade+ano} aos ${p.idade+ano+e.anos} anos de idade`:"";
+    L.push([nome,`${e.anos} anos${idades} · ${k===0?"aporte inicial":"aporte extra"} ${fmt(e.inicial)} · aporte mensal ${fmt(e.mensal)}${e.anual>0?` · aporte anual ${fmt(e.anual)} em ${MESES[e.mesAnual-1]}`:""} · ${PCT.format(e.taxa)}% a.a. (${PCT.format(im*100)}% a.m.) · inflação ${e.inflacao!==null?PCT.format(e.inflacao)+"% a.a.":"não informada"}`]);
+    ano+=e.anos;
+  });
+  if(p.reajuste) L.push(["Reajuste dos aportes","mensal e anual começam no valor de cada etapa e são corrigidos pela inflação da etapa a cada 12 meses"]);
+  p.avulsos.forEach((a,k)=>{ const [y,mo]=a.mes.split("-").map(Number); L.push([`Aporte avulso ${k+1}`,`${fmt(a.valor)} em ${MESES[mo-1]}/${y}`]); });
+  L.push(
+    ["Idade atual",p.idade!==null?p.idade+" anos (no fim: "+(p.idade+p.anos)+" anos)":"não informada"],
+    ["Período total",p.anos+" anos, de "+dateLabel(sim.rows[0])+" a "+dateLabel(sim.rows[sim.rows.length-1])],
+    ["Aporte feito no",p.momento==="inicio"?"início do mês":"fim do mês"],
+    ["Valores exibidos",basisText()]
+  );
+  sim.hits.forEach(h=>L.push(["Meta "+(h.k+1)+(chartMode==="renda"?" de rendimento mensal":" de saldo")+" ("+fmt(h.v)+")",h.row?("atingida em "+dateLabel(h.row)+", "+dur(h.row.m)+ageTxt(h.row.m)):"não atingida no período"]));
+  return L;
+}
+const fileBase=()=>"simulacao-investimentos-"+new Date().toISOString().slice(0,10);
+function download(blob,name){ const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();},500); }
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove("show"),2400); }
+
+const libs={};
+function loadScript(src){ return libs[src] ||= new Promise((ok,ko)=>{ const s=document.createElement("script"); s.src=src; s.onload=ok; s.onerror=()=>{delete libs[src]; ko(new Error("Falha ao carregar "+src));}; document.head.appendChild(s); }); }
+async function busy(btn,fn){ btn.disabled=true; try{ await fn(); } catch(e){ console.error(e); toast("Não foi possível exportar. Verifique sua conexão e tente de novo."); } finally{ btn.disabled=false; } }
+
+function exportCSV(){
+  // Padrão brasileiro: separador ";" e vírgula decimal, com BOM para o Excel abrir acentos corretamente
+  const {head,body,text}=exportRows();
+  const cell=v=>typeof v==="number"?NUM2.format(v).replace(/\./g,""):`"${String(v).replace(/"/g,'""')}"`;
+  const lines=[head.map(cell).join(";")].concat(body.map(r=>r.map((v,k)=>k<text&&typeof v==="number"?String(v):cell(v)).join(";")));
+  download(new Blob(["﻿"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"}),fileBase()+".csv");
+}
+
+async function exportXLSX(){
+  await loadScript("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js");
+  const {head,body,text}=exportRows(), money='"R$" #,##0.00';
+  const wb=XLSX.utils.book_new();
+  const ws1=XLSX.utils.aoa_to_sheet([["Simulador de Investimentos · Bergforce"],[],["Parâmetro","Valor"],...paramLines()]);
+  ws1["!cols"]=[{wch:30},{wch:70}];
+  XLSX.utils.book_append_sheet(wb,ws1,"Parâmetros");
+  const ws2=XLSX.utils.aoa_to_sheet([head,...body]);
+  const range=XLSX.utils.decode_range(ws2["!ref"]);
+  for(let R=1;R<=range.e.r;R++) for(let C=text;C<=range.e.c;C++){ const c=ws2[XLSX.utils.encode_cell({r:R,c:C})]; if(c) c.z=money; }
+  ws2["!cols"]=head.map((h,k)=>({wch:k<text?10:20}));
+  ws2["!freeze"]={xSplit:0,ySplit:1};
+  XLSX.utils.book_append_sheet(wb,ws2,"Mês a mês");
+  XLSX.writeFile(wb,fileBase()+".xlsx");
+}
+
+async function exportPDF(){
+  await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+  await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js");
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF({unit:"pt",format:"a4"});
+  const W=doc.internal.pageSize.getWidth(), M=40;
+  doc.setFillColor(11,11,11); doc.rect(0,0,W,64,"F");
+  doc.setTextColor(238,116,48); doc.setFont("helvetica","bold"); doc.setFontSize(16);
+  doc.text("Simulador de Investimentos",M,38);
+  doc.setTextColor(140,140,140); doc.setFont("helvetica","normal"); doc.setFontSize(9);
+  doc.text("bergforce.com · gerado em "+new Date().toLocaleDateString("pt-BR"),W-M,38,{align:"right"});
+  doc.setTextColor(30,30,30);
+  doc.autoTable({startY:80,margin:{left:M,right:M},theme:"plain",styles:{fontSize:9,cellPadding:3},
+    columnStyles:{0:{fontStyle:"bold",cellWidth:150}},body:paramLines()});
+  // Gráfico: copia o canvas sobre fundo escuro, no tamanho atual
+  const src=$("chart"), cv=document.createElement("canvas");
+  cv.width=src.width; cv.height=src.height;
+  const cx=cv.getContext("2d"); cx.fillStyle="#141414"; cx.fillRect(0,0,cv.width,cv.height); cx.drawImage(src,0,0);
+  const iw=W-2*M, ih=iw*cv.height/cv.width;
+  let y=doc.lastAutoTable.finalY+14;
+  doc.setFontSize(8); doc.setTextColor(120,120,120);
+  doc.text((chartMode==="renda"?"Rendimento do mês (juros gerados no mês) · ":"Laranja: saldo · Azul: total investido · Tracejado: metas · ")+basisText(),M,y);
+  doc.addImage(cv.toDataURL("image/png"),"PNG",M,y+6,iw,ih);
+  // Resumo anual na página do gráfico, mês a mês nas páginas seguintes
+  const prevView=view; view="anual";
+  const cols=columns(), ann=tableRows();
+  view=prevView;
+  const tblStyle={margin:{left:M,right:M},styles:{fontSize:7.5,cellPadding:2.5,halign:"right"},headStyles:{fillColor:[26,26,26],textColor:[235,195,163],halign:"right"},
+    columnStyles:{0:{halign:"left"},1:{halign:"left"}},alternateRowStyles:{fillColor:[246,246,246]}};
+  doc.addPage();
+  doc.setFontSize(11); doc.setTextColor(30,30,30); doc.setFont("helvetica","bold"); doc.text("Resumo anual",M,M);
+  doc.autoTable({...tblStyle,startY:M+10,head:[cols.map(c=>c.h)],body:ann.map(r=>cols.map(c=>{const x=c.f(r); return c.num===false?String(x):fmt(x);}))});
+  const {head,body,text}=exportRows();
+  doc.addPage();
+  doc.text("Mês a mês",M,M);
+  doc.autoTable({...tblStyle,startY:M+10,head:[head],body:body.map(r=>r.map((v,k)=>k<text?String(v):fmt(v)))});
+  const pages=doc.getNumberOfPages();
+  for(let k=1;k<=pages;k++){ doc.setPage(k); doc.setFont("helvetica","normal"); doc.setFontSize(7); doc.setTextColor(150,150,150);
+    doc.text("Simulação educativa, não é recomendação de investimento. Não considera IR, IOF ou taxas.",M,doc.internal.pageSize.getHeight()-20);
+    doc.text(k+"/"+pages,W-M,doc.internal.pageSize.getHeight()-20,{align:"right"}); }
+  doc.save(fileBase()+".pdf");
+}
+
+/* ---------- Link compartilhável ---------- */
+// Campos gerais pelo nome; etapas como e1i (aporte inicial/extra), e1m (mensal), e1t (taxa), e1a (anos)
+// Aportes avulsos no link: av=2030-05_50000,00;2032-12_10000,00
+const KEYS=["inicio","idade"], ST_Q={inicial:"i",mensal:"m",anual:"y",mesAnual:"n",taxa:"t",inflacao:"f",anos:"a"};
+function toQuery(){
+  const q=new URLSearchParams();
+  KEYS.forEach(k=>{ const v=$(k).value.trim(); if(v) q.set(k,v); });
+  saveStage();
+  etapas.forEach((e,n)=>ST_FIELDS.forEach(k=>{ const v=(e[k]||"").trim(); if(v) q.set("e"+(n+1)+ST_Q[k],v); }));
+  q.set("aporte",momento);
+  if($("real").checked) q.set("real","1");
+  if($("reajuste").checked) q.set("reajuste","1");
+  saveMetas();
+  ["saldo","renda"].forEach(md=>metaSets[md].forEach((v,i)=>{ if(v.trim()) q.set(MODE[md].q+(i+1),v.trim()); }));
+  const av=avulsos.filter(a=>a.mes&&a.valor).map(a=>a.mes+"_"+a.valor).join(";");
+  if(av) q.set("av",av);
+  if(chartMode==="renda") q.set("grafico","renda");
+  if(view==="mensal") q.set("tabela","mensal");
+  return q;
+}
+function fromQuery(){
+  const q=new URLSearchParams(location.search);
+  if(![...q.keys()].length) return;
+  KEYS.forEach(k=>{ if(q.has(k)) $(k).value=q.get(k); });
+  const lidas=[];
+  for(let n=1;n<=MAX_ETAPAS;n++){
+    if(!ST_FIELDS.some(k=>q.has("e"+n+ST_Q[k]))) break;
+    lidas.push(Object.fromEntries(ST_FIELDS.map(k=>[k,q.get("e"+n+ST_Q[k])||""])));
+  }
+  // Links antigos (antes das etapas) usavam inicial/mensal/taxa/anos
+  if(!lidas.length && ST_FIELDS.some(k=>q.has(k))) lidas.push(Object.fromEntries(ST_FIELDS.map(k=>[k,q.get(k)??DEFAULT_ETAPA[k]])));
+  // Links antigos tinham uma inflação única (?inflacao=): vale para as etapas sem inflação própria
+  if(q.has("inflacao")) lidas.forEach(e=>{ if(!e.inflacao) e.inflacao=q.get("inflacao"); });
+  if(lidas.length) etapas=lidas;
+  if(q.get("av")) avulsos=q.get("av").split(";").map(s=>{ const [mes,valor]=s.split("_"); return {mes:mes||"",valor:valor||""}; });
+  ["saldo","renda"].forEach(md=>{ metaSets[md]=[1,2,3,4].map(i=>q.get(MODE[md].q+i)||""); });
+  if(q.get("grafico")==="renda") setChartMode("renda");
+  if(q.get("tabela")==="mensal"){ view="mensal"; document.querySelectorAll("[data-view]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.view==="mensal")); }
+  if(q.get("aporte")==="inicio") setMomento("inicio");
+  $("real").checked=q.get("real")==="1";
+  $("reajuste").checked=q.get("reajuste")==="1";
+}
+
+/* ---------- Interação ---------- */
+function syncInflacao(){
+  // Opções de inflação ficam ativas se qualquer etapa tiver inflação informada
+  saveStage();
+  const on=etapas.some(e=>{ const v=parseNum(e.inflacao); return v!==null&&!Number.isNaN(v)&&v!==0; });
+  [["real","realWrap"],["reajuste","reajWrap"]].forEach(([c,w])=>{ $(c).disabled=!on; $(w).classList.toggle("off",!on); if(!on) $(c).checked=false; });
+}
+function setMomento(m){ momento=m; document.querySelectorAll("[data-momento]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.momento===m)); }
+function formatMoney(el){ const v=parseNum(el.value); if(v!==null&&!Number.isNaN(v)) el.value=NUM2.format(v); }
+/* Máscara de moeda estilo caixa eletrônico: só dígitos, sempre 2 casas decimais.
+   Cada dígito digitado entra pela direita e empurra a vírgula (100,00 + "0" → 1.000,00). */
+function maskMoney(el){
+  const d=el.value.replace(/\D/g,"").replace(/^0+/,"").slice(0,15);
+  el.value = d ? NUM2.format(Number(d)/100) : "";
+  const n=el.value.length; try{ el.setSelectionRange(n,n); }catch(e){}
+}
+// Delegado no documento (fase de captura) para valer também nos campos criados depois, como os aportes avulsos
+document.addEventListener("input",e=>{ if(e.target.matches&&e.target.matches("[data-money]")) maskMoney(e.target); },true);
+// Colar "1500" ou "1.500,50" mantém o valor colado, em vez de tratá-lo como centavos
+document.addEventListener("paste",e=>{
+  const el=e.target; if(!(el.matches&&el.matches("[data-money]"))) return;
+  const txt=(e.clipboardData||window.clipboardData).getData("text"), v=parseNum(txt);
+  if(v===null||Number.isNaN(v)) return;
+  e.preventDefault(); el.value=NUM2.format(Math.abs(v)); el.dispatchEvent(new Event("input",{bubbles:true}));
+},true);
+
+let t;
+$("form").addEventListener("input",()=>{ syncInflacao(); clearTimeout(t); t=setTimeout(run,180); });
+$("form").addEventListener("change",()=>{ syncInflacao(); run(); });
+document.addEventListener("focusout",e=>{ if(e.target.matches&&e.target.matches("[data-money]")) formatMoney(e.target); });
+document.querySelectorAll("[data-momento]").forEach(b=>b.addEventListener("click",()=>{ setMomento(b.dataset.momento); run(); }));
+function setChartMode(md){ chartMode=md; document.querySelectorAll("[data-chart]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.chart===md)); }
+document.querySelectorAll("[data-chart]").forEach(b=>b.addEventListener("click",()=>{
+  if(b.dataset.chart===chartMode) return;
+  saveMetas(); setChartMode(b.dataset.chart); loadMetas(); run();
+}));
+document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>{ view=b.dataset.view; document.querySelectorAll("[data-view]").forEach(x=>x.setAttribute("aria-pressed",x===b)); renderTable(); }));
+$("csv").addEventListener("click",e=>busy(e.currentTarget,async()=>exportCSV()));
+$("xlsx").addEventListener("click",e=>busy(e.currentTarget,exportXLSX));
+$("pdf").addEventListener("click",e=>busy(e.currentTarget,exportPDF));
+$("share").addEventListener("click",async()=>{
+  const url=location.origin+location.pathname+"?"+toQuery().toString();
+  history.replaceState(null,"",url);
+  try{ await navigator.clipboard.writeText(url); toast("Link copiado. Quem abrir verá esta mesma simulação."); }
+  catch(e){ toast("Link atualizado na barra de endereço."); }
+});
+/* Ícone "i" dos cards: abre/fecha a explicação; fecha ao clicar fora ou com Esc */
+function closePops(except){ document.querySelectorAll(".info").forEach(b=>{ if(b===except) return; b.setAttribute("aria-expanded","false"); b.closest(".kpi").querySelector(".pop").hidden=true; }); }
+document.addEventListener("click",e=>{
+  const b=e.target.closest(".info");
+  if(b){ const pop=b.closest(".kpi").querySelector(".pop"), open=pop.hidden; closePops(b); pop.hidden=!open; b.setAttribute("aria-expanded",open); return; }
+  if(!e.target.closest(".pop")) closePops();
+});
+document.addEventListener("keydown",e=>{ if(e.key==="Escape") closePops(); });
+$("clearMetas").addEventListener("click",()=>{
+  // Limpa só as metas do modo atual do gráfico
+  document.querySelectorAll("[data-meta]").forEach(el=>el.value="");
+  const q=new URLSearchParams(location.search); [1,2,3,4].forEach(k=>q.delete(MODE[chartMode].q+k));
+  history.replaceState(null,"",location.pathname+(q.toString()?"?"+q:""));
+  run();
+  document.querySelector("[data-meta]").focus();
+});
+$("reset").addEventListener("click",()=>{
+  etapas=[{inicial:"",mensal:"",anual:"",mesAnual:"12",taxa:"10",inflacao:"",anos:"20"}]; showStage(0);
+  avulsos=[]; renderAv();
+  $("idade").value="";
+  $("inicio").value=isoMonth(new Date());
+  metaSets.saldo=["","","",""]; metaSets.renda=["","","",""];
+  document.querySelectorAll("[data-meta]").forEach(el=>el.value="");
+  setMomento("fim"); syncInflacao(); history.replaceState(null,"",location.pathname); run();
+});
+
+/* Carrossel de etapas */
+$("stPrev").addEventListener("click",()=>{ goStage(cur-1); run(); });
+$("stNext").addEventListener("click",()=>{ goStage(cur+1); run(); });
+$("stDots").addEventListener("click",e=>{ const b=e.target.closest("[data-st]"); if(b){ goStage(+b.dataset.st); run(); } });
+/* Aportes avulsos: adicionar, editar e remover */
+$("avAdd").addEventListener("click",()=>{
+  // Sugere o mesmo mês do início, um ano depois
+  const [y,mo]=($("inicio").value||isoMonth(new Date())).split("-").map(Number);
+  avulsos.push({mes:`${y+1}-${String(mo).padStart(2,"0")}`,valor:""});
+  renderAv(); run();
+  const rows=document.querySelectorAll(".av-row"); rows[rows.length-1].querySelector("[data-av-val]").focus();
+});
+$("avList").addEventListener("input",e=>{
+  const row=e.target.closest(".av-row"); if(!row) return;
+  const a=avulsos[+row.dataset.av];
+  if(e.target.matches("[data-av-mes]")) a.mes=e.target.value;
+  if(e.target.matches("[data-av-val]")) a.valor=e.target.value;
+});
+$("avList").addEventListener("click",e=>{
+  const b=e.target.closest("[data-av-del]"); if(!b) return;
+  avulsos.splice(+b.closest(".av-row").dataset.av,1); renderAv(); run();
+});
+
+/* Adicionar / clonar: primeiro pergunta a posição, depois insere e renumera as etapas */
+let insMode=null;
+function openInsert(mode){
+  if(etapas.length>=MAX_ETAPAS) return;
+  saveStage(); insMode=mode;
+  $("stInsLbl").textContent = mode==="clone" ? `Onde colocar a cópia da etapa ${cur+1}?` : "Onde colocar a nova etapa?";
+  $("stPos").innerHTML = etapas.map((_,k)=>`<option value="${k}">Antes da etapa ${k+1}</option>`).join("")
+    + `<option value="${etapas.length}">Depois da etapa ${etapas.length} (no fim)</option>`;
+  $("stPos").value = String(cur+1);   // padrão: logo depois da etapa atual
+  $("stActions").hidden=true; $("stIns").hidden=false; $("stPos").focus();
+}
+function closeInsert(){ insMode=null; $("stIns").hidden=true; $("stActions").hidden=false; }
+$("stAdd").addEventListener("click",()=>openInsert("add"));
+$("stClone").addEventListener("click",()=>openInsert("clone"));
+$("stCancel").addEventListener("click",closeInsert);
+$("stOk").addEventListener("click",()=>{
+  if(!insMode) return;
+  const pos=+$("stPos").value, base=etapas[cur];
+  // Clone copia tudo da etapa atual; nova etapa herda taxa e inflação e deixa o aporte mensal em branco
+  const nova = insMode==="clone" ? {...base} : {inicial:"",mensal:"",anual:"",mesAnual:base.mesAnual||"12",taxa:base.taxa,inflacao:base.inflacao,anos:"5"};
+  const mode=insMode;
+  etapas.splice(pos,0,nova);
+  closeInsert();
+  showStage(pos, pos>cur?1:-1); run();
+  toast(mode==="clone" ? `Cópia inserida como etapa ${pos+1}.` : `Etapa ${pos+1} criada.`);
+  if(mode==="add") $("mensal").focus();
+});
+$("stDel").addEventListener("click",()=>{
+  if(etapas.length<=1) return;
+  etapas.splice(cur,1);
+  showStage(Math.min(cur,etapas.length-1),-1); run();
+});
+// Setas do teclado navegam entre etapas quando o foco está nos controles do carrossel
+document.querySelector(".st-head").addEventListener("keydown",e=>{
+  if(e.key==="ArrowLeft"){ goStage(cur-1); run(); }
+  if(e.key==="ArrowRight"){ goStage(cur+1); run(); }
+});
+
+$("inicio").value=isoMonth(new Date());
+fromQuery();
+renderAv();
+showStage(0);
+loadMetas();
+syncInflacao();
+run();
+</script>
+</body>
+</html>

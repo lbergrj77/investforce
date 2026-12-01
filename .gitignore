@@ -1,0 +1,22 @@
+# Gradle / Android
+.gradle/
+build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+
+# Assinatura: nunca versionar
+*.jks
+*.keystore
+*.b64
+keystore.properties
+
+.DS_Store

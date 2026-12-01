@@ -1,0 +1,31 @@
+# InvestForce
+
+App Android nativo (Kotlin + Jetpack Compose) com as ferramentas de investimento do [bergforce.com](https://bergforce.com/#/pt/falando-sobre-investimentos), por Lindemberg Venancio.
+
+> Conteúdo educativo, não é recomendação de investimento.
+
+## Estado atual
+
+O repositório tem **só as instruções**. O código ainda vai ser escrito, seguindo o [roteiro](docs/ROTEIRO.md).
+
+| Documento | Para que serve |
+|---|---|
+| [CLAUDE.md](CLAUDE.md) | Regras do projeto: stack, arquitetura, identidade visual, como compilar. O Claude Code lê este arquivo sozinho. |
+| [docs/ROTEIRO.md](docs/ROTEIRO.md) | Fases da implementação, com checklist. |
+| [docs/SIMULADOR.md](docs/SIMULADOR.md) | Especificação do Simulador de Investimentos: campos, fórmulas e saídas. |
+| [docs/COMPARADOR.md](docs/COMPARADOR.md) | Especificação do Comparador de Investimentos: campos, fórmulas e saídas. |
+| [docs/CELULAR.md](docs/CELULAR.md) | Como desenvolver, compilar e instalar o app usando só o celular. |
+| [referencia/](referencia/) | As duas ferramentas originais do site, em HTML. São a fonte de verdade das fórmulas. |
+
+## Funções
+
+| Ferramenta | Situação |
+|---|---|
+| Simulador de Investimentos | A fazer (fase 2) |
+| Comparador de Investimentos | A fazer (fase 3) |
+| Exportar Excel, CSV e PDF, compartilhar | A fazer (fase 4) |
+| Ações Descontadas | Ideia futura (fase 5) |
+
+## Como o APK é gerado
+
+Não precisa de Android Studio. A cada push na branch `main`, o GitHub Actions roda os testes, compila o APK assinado e publica em **Releases**. No celular, basta abrir a página de Releases do repositório e instalar o APK mais recente. O passo a passo está em [docs/CELULAR.md](docs/CELULAR.md).
