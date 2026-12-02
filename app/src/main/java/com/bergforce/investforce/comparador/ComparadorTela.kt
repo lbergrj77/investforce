@@ -45,6 +45,7 @@ import com.bergforce.investforce.ui.componentes.CampoDinheiro
 import com.bergforce.investforce.ui.componentes.CampoNumero
 import com.bergforce.investforce.ui.componentes.CartaoSecao
 import com.bergforce.investforce.ui.componentes.IconeVoltar
+import com.bergforce.investforce.ui.componentes.ParDeCampos
 import com.bergforce.investforce.ui.componentes.Segmentado
 import com.bergforce.investforce.ui.componentes.Seletor
 import com.bergforce.investforce.ui.theme.Cores
@@ -99,27 +100,30 @@ private fun AbaParametros(vm: ComparadorViewModel) {
         CartaoSecao("Quanto e por quanto tempo") {
             CampoDinheiro("Valor inicial", f.inicialCentavos, { c -> vm.atualizar { it.copy(inicialCentavos = c) } })
             CampoDinheiro("Aporte mensal", f.mensalCentavos, { c -> vm.atualizar { it.copy(mensalCentavos = c) } }, dica = "opcional")
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                CampoNumero("Prazo", f.prazo, { t -> vm.atualizar { it.copy(prazo = t) } }, Modifier.weight(1f), decimal = true)
-                Segmentado(
-                    opcoes = listOf("Anos", "Meses"),
-                    selecionado = if (f.emAnos) 0 else 1,
-                    aoSelecionar = { vm.trocarUnidade(it == 0) },
-                    modifier = Modifier.weight(1.2f).padding(top = 8.dp),
-                )
-            }
+            ParDeCampos(
+                { m -> CampoNumero("Prazo", f.prazo, { t -> vm.atualizar { it.copy(prazo = t) } }, m, decimal = true) },
+                { m ->
+                    Segmentado(
+                        opcoes = listOf("Anos", "Meses"),
+                        selecionado = if (f.emAnos) 0 else 1,
+                        aoSelecionar = { vm.trocarUnidade(it == 0) },
+                        modifier = m.padding(top = 8.dp),
+                    )
+                },
+                pesoDireita = 1.2f,
+            )
         }
 
         CartaoSecao("Indicadores (projeção média)") {
             val ind = f.indicadores
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                CampoNumero("Selic", ind.selic, { t -> vm.atualizarIndicador("selic") { it.copy(selic = t) } }, Modifier.weight(1f), sufixo = "% a.a.")
-                CampoNumero("CDI", ind.cdi, { t -> vm.atualizarIndicador("cdi") { it.copy(cdi = t) } }, Modifier.weight(1f), sufixo = "% a.a.")
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                CampoNumero("IPCA", ind.ipca, { t -> vm.atualizarIndicador("ipca") { it.copy(ipca = t) } }, Modifier.weight(1f), sufixo = "% a.a.")
-                CampoNumero("TR (poupança)", ind.tr, { t -> vm.atualizarIndicador("tr") { it.copy(tr = t) } }, Modifier.weight(1f), sufixo = "% a.a.", dica = "0")
-            }
+            ParDeCampos(
+                { m -> CampoNumero("Selic", ind.selic, { t -> vm.atualizarIndicador("selic") { it.copy(selic = t) } }, m, sufixo = "% a.a.") },
+                { m -> CampoNumero("CDI", ind.cdi, { t -> vm.atualizarIndicador("cdi") { it.copy(cdi = t) } }, m, sufixo = "% a.a.") },
+            )
+            ParDeCampos(
+                { m -> CampoNumero("IPCA", ind.ipca, { t -> vm.atualizarIndicador("ipca") { it.copy(ipca = t) } }, m, sufixo = "% a.a.") },
+                { m -> CampoNumero("TR (poupança)", ind.tr, { t -> vm.atualizarIndicador("tr") { it.copy(tr = t) } }, m, sufixo = "% a.a.", dica = "0") },
+            )
             Text(vm.fonte, style = MaterialTheme.typography.bodySmall, color = Cores.TextoApagado)
             Text(
                 "Você pode editar: o ideal é usar a taxa média que espera para o prazo todo, não só a de hoje.",
@@ -161,8 +165,12 @@ private fun CartaoInvestimento(vm: ComparadorViewModel, i: Int, inv: Investiment
             .border(1.dp, Cores.Linha, RoundedCornerShape(16.dp))
             .padding(14.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(12.dp).background(cor, CircleShape))
+            Text("INVESTIMENTO ${i + 1}", style = EstiloRotulo, modifier = Modifier.weight(1f))
+            if (podeRemover) BotaoTexto("Remover", { vm.removerInvestimento(i) })
+        }
+        run {
             OutlinedTextField(
                 value = inv.nome,
                 onValueChange = { t -> vm.atualizarInvestimento(i) { it.copy(nome = t.take(40)) } },
@@ -175,10 +183,9 @@ private fun CartaoInvestimento(vm: ComparadorViewModel, i: Int, inv: Investiment
                 ),
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier
-                    .weight(1f)
+                    .fillMaxWidth()
                     .semantics { contentDescription = "Nome do investimento ${i + 1}" },
             )
-            if (podeRemover) BotaoTexto("Remover", { vm.removerInvestimento(i) })
         }
         val tipos = TipoInvestimento.entries
         Seletor(
@@ -203,23 +210,20 @@ private fun CartaoInvestimento(vm: ComparadorViewModel, i: Int, inv: Investiment
         if (inv.indexador == Indexador.POUPANCA) {
             Text("Calculada pela regra oficial, com a Selic e a TR informadas.", style = MaterialTheme.typography.bodySmall, color = Cores.TextoApagado)
         } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                CampoNumero(
-                    if (inv.indexador.prefixo.isNotEmpty()) "${inv.indexador.prefixo} taxa" else "Taxa",
-                    inv.taxa,
-                    { t -> vm.atualizarInvestimento(i) { it.copy(taxa = t) } },
-                    Modifier.weight(1f),
-                    sufixo = inv.indexador.unidade,
-                )
-                CampoNumero(
-                    "Custos anuais",
-                    inv.custo,
-                    { t -> vm.atualizarInvestimento(i) { it.copy(custo = t) } },
-                    Modifier.weight(1f),
-                    sufixo = "% a.a.",
-                    dica = "0",
-                )
-            }
+            ParDeCampos(
+                esquerda = { m ->
+                    CampoNumero(
+                        if (inv.indexador.prefixo.isNotEmpty()) "${inv.indexador.prefixo} taxa" else "Taxa",
+                        inv.taxa,
+                        { t -> vm.atualizarInvestimento(i) { it.copy(taxa = t) } },
+                        m,
+                        sufixo = inv.indexador.unidade,
+                    )
+                },
+                direita = { m ->
+                    CampoNumero("Custos anuais", inv.custo, { t -> vm.atualizarInvestimento(i) { it.copy(custo = t) } }, m, sufixo = "% a.a.", dica = "0")
+                },
+            )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Etiqueta(if (inv.tipo.temIr) "IR regressivo" else "Isento de IR", destaque = true)

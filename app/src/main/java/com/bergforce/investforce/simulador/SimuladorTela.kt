@@ -53,6 +53,7 @@ import com.bergforce.investforce.ui.componentes.CartaoKpi
 import com.bergforce.investforce.ui.componentes.CartaoSecao
 import com.bergforce.investforce.ui.componentes.IconeVoltar
 import com.bergforce.investforce.ui.componentes.LinhaInterruptor
+import com.bergforce.investforce.ui.componentes.ParDeCampos
 import com.bergforce.investforce.ui.componentes.Segmentado
 import com.bergforce.investforce.ui.componentes.Seletor
 import com.bergforce.investforce.ui.theme.Cores
@@ -199,26 +200,23 @@ private fun CartaoEtapas(vm: SimuladorViewModel) {
                 dica = if (k == 0) "0,00" else "opcional",
             )
             CampoDinheiro("Aporte mensal", e.mensalCentavos, { c -> vm.atualizarEtapa(k) { it.copy(mensalCentavos = c) } })
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                CampoDinheiro(
-                    "Aporte anual",
-                    e.anualCentavos,
-                    { c -> vm.atualizarEtapa(k) { it.copy(anualCentavos = c) } },
-                    modifier = Modifier.weight(1.4f),
-                    dica = "opcional",
-                )
-                Seletor(
-                    rotulo = "No mês de",
-                    opcoes = NOMES_MESES,
-                    selecionado = e.mesAnual - 1,
-                    aoSelecionar = { i -> vm.atualizarEtapa(k) { it.copy(mesAnual = i + 1) } },
-                    modifier = Modifier.weight(1f).padding(top = 8.dp),
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                CampoNumero("Rentabilidade", e.taxa, { t -> vm.atualizarEtapa(k) { it.copy(taxa = t) } }, Modifier.weight(1f), sufixo = "% a.a.")
-                CampoNumero("Inflação", e.inflacao, { t -> vm.atualizarEtapa(k) { it.copy(inflacao = t) } }, Modifier.weight(1f), sufixo = "% a.a.", dica = "opc.")
-            }
+            ParDeCampos(
+                { m -> CampoDinheiro("Aporte anual", e.anualCentavos, { c -> vm.atualizarEtapa(k) { it.copy(anualCentavos = c) } }, modifier = m, dica = "opcional") },
+                { m ->
+                    Seletor(
+                        rotulo = "No mês de",
+                        opcoes = NOMES_MESES,
+                        selecionado = e.mesAnual - 1,
+                        aoSelecionar = { i -> vm.atualizarEtapa(k) { it.copy(mesAnual = i + 1) } },
+                        modifier = m.padding(top = 8.dp),
+                    )
+                },
+                pesoEsquerda = 1.4f,
+            )
+            ParDeCampos(
+                { m -> CampoNumero("Rentabilidade", e.taxa, { t -> vm.atualizarEtapa(k) { it.copy(taxa = t) } }, m, sufixo = "% a.a.") },
+                { m -> CampoNumero("Inflação", e.inflacao, { t -> vm.atualizarEtapa(k) { it.copy(inflacao = t) } }, m, sufixo = "% a.a.", dica = "opcional") },
+            )
             CampoNumero("Duração", e.anos, { t -> vm.atualizarEtapa(k) { it.copy(anos = t) } }, sufixo = "anos", decimal = false)
         }
         vm.validacao.parametros?.let {
@@ -295,25 +293,30 @@ private fun CartaoAvulsos(vm: SimuladorViewModel) {
 private fun SeletorMesAno(rotulo: String, valor: AnoMes, aoMudar: (AnoMes) -> Unit) {
     var anoTexto by remember(valor.ano) { mutableStateOf(valor.ano.toString()) }
     Text(rotulo, style = MaterialTheme.typography.bodySmall, color = Cores.TextoApagado)
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Seletor(
-            rotulo = "Mês",
-            opcoes = NOMES_MESES,
-            selecionado = valor.mes - 1,
-            aoSelecionar = { i -> aoMudar(AnoMes(valor.ano, i + 1)) },
-            modifier = Modifier.weight(1.3f).padding(top = 8.dp),
-        )
-        CampoNumero(
-            "Ano",
-            anoTexto,
-            { t ->
-                anoTexto = t.filter { it.isDigit() }.take(4)
-                anoTexto.toIntOrNull()?.takeIf { anoTexto.length == 4 && it in 1900..2200 }?.let { aoMudar(AnoMes(it, valor.mes)) }
-            },
-            Modifier.weight(1f),
-            decimal = false,
-        )
-    }
+    ParDeCampos(
+        { m ->
+            Seletor(
+                rotulo = "Mês",
+                opcoes = NOMES_MESES,
+                selecionado = valor.mes - 1,
+                aoSelecionar = { i -> aoMudar(AnoMes(valor.ano, i + 1)) },
+                modifier = m.padding(top = 8.dp),
+            )
+        },
+        { m ->
+            CampoNumero(
+                "Ano",
+                anoTexto,
+                { t ->
+                    anoTexto = t.filter { it.isDigit() }.take(4)
+                    anoTexto.toIntOrNull()?.takeIf { anoTexto.length == 4 && it in 1900..2200 }?.let { aoMudar(AnoMes(it, valor.mes)) }
+                },
+                m,
+                decimal = false,
+            )
+        },
+        pesoEsquerda = 1.3f,
+    )
 }
 
 @Composable
@@ -504,14 +507,14 @@ private fun CartaoMetas(vm: SimuladorViewModel, r: ResultadoSimulacao) {
     val renda = vm.modoGrafico == ModoGrafico.RENDA
     val centavos = if (renda) vm.formulario.metasRenda else vm.formulario.metasSaldo
     CartaoSecao(if (renda) "Metas de rendimento mensal" else "Metas de saldo") {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            CampoDinheiro("Meta 1", centavos[0], { vm.atualizarMeta(0, it) }, Modifier.weight(1f), dica = if (renda) "5.000,00" else "250.000,00")
-            CampoDinheiro("Meta 2", centavos[1], { vm.atualizarMeta(1, it) }, Modifier.weight(1f))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            CampoDinheiro("Meta 3", centavos[2], { vm.atualizarMeta(2, it) }, Modifier.weight(1f))
-            CampoDinheiro("Meta 4", centavos[3], { vm.atualizarMeta(3, it) }, Modifier.weight(1f))
-        }
+        ParDeCampos(
+            { m -> CampoDinheiro("Meta 1", centavos[0], { vm.atualizarMeta(0, it) }, m, dica = if (renda) "5.000,00" else "250.000,00") },
+            { m -> CampoDinheiro("Meta 2", centavos[1], { vm.atualizarMeta(1, it) }, m, dica = "opcional") },
+        )
+        ParDeCampos(
+            { m -> CampoDinheiro("Meta 3", centavos[2], { vm.atualizarMeta(2, it) }, m, dica = "opcional") },
+            { m -> CampoDinheiro("Meta 4", centavos[3], { vm.atualizarMeta(3, it) }, m, dica = "opcional") },
+        )
         val p = r.parametros
         vm.metasAtingidas.forEach { meta ->
             val l = meta.linha

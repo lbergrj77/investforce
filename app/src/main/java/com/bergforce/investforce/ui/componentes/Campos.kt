@@ -333,3 +333,32 @@ fun BotaoTexto(texto: String, aoTocar: () -> Unit, modifier: Modifier = Modifier
         Text(texto, color = if (habilitado) Cores.Laranja else Cores.TextoMaisApagado, fontFamily = Inter, fontWeight = FontWeight.SemiBold)
     }
 }
+
+/**
+ * Dois campos lado a lado; com fonte grande do sistema (ou tela estreita) eles ficam
+ * um embaixo do outro, para nada ser cortado. Cada bloco recebe o Modifier a usar.
+ */
+@Composable
+fun ParDeCampos(
+    esquerda: @Composable (Modifier) -> Unit,
+    direita: @Composable (Modifier) -> Unit,
+    pesoEsquerda: Float = 1f,
+    pesoDireita: Float = 1f,
+) {
+    val escala = androidx.compose.ui.platform.LocalDensity.current.fontScale
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Largura "útil" em termos de texto: telas estreitas ou fonte grande empilham
+        val empilhar = escala > 1.1f || maxWidth < 360.dp
+        if (empilhar) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                esquerda(Modifier.fillMaxWidth())
+                direita(Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                esquerda(Modifier.weight(pesoEsquerda))
+                direita(Modifier.weight(pesoDireita))
+            }
+        }
+    }
+}
