@@ -82,7 +82,7 @@ O workflow `.github/workflows/android.yml` (a criar na fase 1) deve:
 1. Rodar em push na `main`, em pull request e em `workflow_dispatch`.
 2. Usar `actions/setup-java` (temurin 21) e `gradle/actions/setup-gradle`.
 3. Rodar `./gradlew testDebugUnitTest assembleRelease`.
-4. Assinar o APK com a chave dos secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` e `KEY_PASSWORD`. Se os secrets não existirem, gere um APK debug e avise no resumo do run.
+4. Assinar o APK com a chave dos secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD` e `KEY_ALIAS` (a chave é PKCS12, então a senha da chave é a mesma do keystore; o secret `KEY_PASSWORD` não é usado). Se os secrets não existirem, gere um APK debug e avise no resumo do run.
 5. Usar `versionCode = GITHUB_RUN_NUMBER` e `versionName` do `build.gradle.kts`.
 6. No push para a `main`, publicar uma **Release** `v<versionName>-<run_number>` com o APK anexado, nomeado `InvestForce-<versionName>.apk`.
 

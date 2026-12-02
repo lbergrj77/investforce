@@ -68,7 +68,8 @@ jobs:
           KEYSTORE_FILE: ${{ steps.chave.outputs.arquivo }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          # Na chave PKCS12 a senha da chave é a mesma do keystore, então usamos só o KEYSTORE_PASSWORD.
+          KEY_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew
           if [ "${{ steps.chave.outputs.assinado }}" = "sim" ]; then
