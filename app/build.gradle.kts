@@ -2,6 +2,8 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    // Gera o código do Room (banco das ferramentas de ações)
+    alias(libs.plugins.ksp)
 }
 
 // No GitHub Actions o versionCode é o número do run; localmente fica 1.
@@ -19,7 +21,7 @@ android {
         minSdk = 26
         targetSdk = 37
         versionCode = numeroDoBuild
-        versionName = "0.6.5"
+        versionName = "0.7.0"
     }
 
     signingConfigs {
@@ -68,6 +70,11 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     // Guarda a última simulação
     implementation(libs.androidx.datastore.preferences)
+    // Ações baratas e Radar de dividendos: banco local e atualização diária em segundo plano
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
+    implementation(libs.androidx.work.runtime)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)

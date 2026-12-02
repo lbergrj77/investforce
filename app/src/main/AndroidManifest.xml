@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Só o Comparador usa a internet, para buscar os indicadores do Banco Central. -->
+    <!-- Internet: indicadores do Banco Central (Comparador) e dados do Fundamentus (Ações baratas e Radar). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Aviso com o resumo da atualização diária das ações (Android 13 ou mais novo pede ao usuário). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:allowBackup="true"

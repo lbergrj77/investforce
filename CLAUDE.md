@@ -20,8 +20,8 @@ App Android **nativo** com as ferramentas de investimento do site bergforce.com.
 - `minSdk 26`, `targetSdk` e `compileSdk` = a API estável mais recente.
 - `applicationId`: `com.bergforce.investforce`. Nome do app: **InvestForce**.
 - Gráficos: desenhe com `Canvas` do Compose (linhas, área, linhas tracejadas de metas, marcadores). Evite bibliotecas de gráfico de terceiros.
-- Rede: só o Comparador acessa a internet, para buscar os indicadores do Banco Central. Use `HttpURLConnection` + `kotlinx.serialization`, ou Ktor client. Não use Retrofit, que é peso demais para 4 chamadas.
-- Sem banco de dados na v1. Para guardar a última simulação, use DataStore.
+- Rede: o Comparador busca os indicadores do Banco Central; as Ações baratas e o Radar de dividendos buscam as páginas do Fundamentus ([docs/ACOES.md](docs/ACOES.md)). Use `HttpURLConnection` + `kotlinx.serialization`, ou Ktor client. Não use Retrofit.
+- Banco de dados: só as Ações baratas e o Radar usam Room (`mercado/dados`), com a atualização diária em WorkManager. Para guardar a última simulação e comparação, continue com DataStore.
 - **Paridade com a web:** tudo o que as ferramentas fazem no site, o app também faz, incluindo exportar resultados (Excel, CSV, PDF) e links compartilháveis. Além disso, o app **exporta e importa os parâmetros** em arquivo `.investforce.json` ([docs/PARAMETROS.md](docs/PARAMETROS.md)).
 - Arquivos: `FileProvider` + `Intent.ACTION_SEND` para compartilhar, `ACTION_CREATE_DOCUMENT` para "Salvar em…", `ACTION_OPEN_DOCUMENT` para importar. Sem permissão de armazenamento.
 - PDF com `android.graphics.pdf.PdfDocument`; XLSX com um escritor próprio (`ZipOutputStream` + XML). Sem Apache POI. JSON com `kotlinx.serialization`.
@@ -92,4 +92,5 @@ O workflow `.github/workflows/android.yml` (a criar na fase 1) deve:
 
 - Publicar na Play Store.
 - Login, contas ou servidor próprio.
-- A ferramenta "Ações Descontadas" (fase 5). Quando ela for feita, **nunca** use o nome "Clube do Valor" nem a expressão "ações mais baratas da bolsa".
+- Nas Ações baratas, **nunca** use o nome "Clube do Valor" nem a expressão "ações mais baratas da bolsa" no app.
+- As telas das Ações baratas e do Radar usam o rodapé "Informativo; não é recomendação de investimento." no lugar do aviso de simulação.

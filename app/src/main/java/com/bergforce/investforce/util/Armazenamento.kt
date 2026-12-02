@@ -18,6 +18,9 @@ object Armazenamento {
     /** Última comparação, no mesmo formato do arquivo .investforce.json. */
     val ULTIMA_COMPARACAO = stringPreferencesKey("ultima_comparacao")
 
+    /** Piso de DY recorrente do Radar de dividendos, em % (texto: "6.0"). */
+    val PISO_DY = stringPreferencesKey("radar_piso_dy")
+
     suspend fun ler(context: Context, chave: Preferences.Key<String>): String? =
         context.applicationContext.dadosInvestForce.data.first()[chave]
 

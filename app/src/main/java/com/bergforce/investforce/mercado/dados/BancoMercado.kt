@@ -1,0 +1,181 @@
+package com.bergforce.investforce.mercado.dados
+
+import android.content.Context
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import kotlinx.coroutines.flow.Flow
+
+/** Uma atualização (com sucesso ou não). [entraram] e [sairam] são tickers separados por vírgula. */
+@Entity(tableName = "atualizacao")
+data class AtualizacaoEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** Momento da atualização, em milissegundos desde 1970. */
+    val quando: Long,
+    val sucesso: Boolean,
+    /** Resumo (sucesso) ou mensagem de erro. */
+    val mensagem: String,
+    val entraram: String = "",
+    val sairam: String = "",
+    val alertas: Int = 0,
+    val totalRadar: Int = 0,
+)
+
+// Calculados fora das entidades, para o Room não confundir com colunas.
+val AtualizacaoEntity.listaEntraram: List<String> get() = entraram.split(',').filter { it.isNotBlank() }
+val AtualizacaoEntity.listaSairam: List<String> get() = sairam.split(',').filter { it.isNotBlank() }
+
+/** Ação da carteira (posições 1 a 30) ou da reserva (31 a 40). */
+@Entity(tableName = "acao_barata", primaryKeys = ["atualizacaoId", "ticker"], indices = [Index("atualizacaoId")])
+data class AcaoBarataEntity(
+    val atualizacaoId: Long,
+    val ticker: String,
+    val empresa: String,
+    val setor: String,
+    val subsetor: String,
+    val posicao: Int,
+    val reserva: Boolean,
+    val nova: Boolean,
+    val nota: Double,
+    val notaEvEbit: Double,
+    val notaRoic: Double,
+    val notaDivida: Double,
+    val notaEstabilidade: Double,
+    val notaLiquidez: Double,
+    val cotacao: Double,
+    val evEbit: Double,
+    val roic: Double,
+    val dividaEbitda: Double,
+    val caixaLiquido: Boolean,
+    val liquidez: Double,
+    val ebit3m: Double,
+    val ebit12m: Double,
+    val variacao12m: Double?,
+    /** Nome do [com.bergforce.investforce.acoesbaratas.TipoAlerta]. */
+    val alerta: String,
+    val motivoAlerta: String,
+)
+
+/** Ação com os fundamentos ok no Radar de dividendos (o piso de DY é aplicado na tela). */
+@Entity(tableName = "radar", primaryKeys = ["atualizacaoId", "ticker"], indices = [Index("atualizacaoId")])
+data class RadarEntity(
+    val atualizacaoId: Long,
+    val ticker: String,
+    val empresa: String,
+    val setor: String,
+    val cotacao: Double,
+    val roe: Double,
+    val liquidez: Double,
+    val dividaEbitda: Double?,
+    val caixaLiquido: Boolean,
+    val variacao12m: Double?,
+    val dyRecorrente: Double,
+    val medianaDividendo: Double,
+    val anosComProventos: Int,
+    val maiorCorte: Double,
+    val extraordinarios: Int,
+    /** Soma por ação de cada janela de 12 meses, da mais recente para a mais antiga, separadas por ";". */
+    val proventosPorAno: String,
+    val precoBazin: Double,
+    val precoGraham: Double?,
+    /** Datas no formato ISO (aaaa-mm-dd). */
+    val proximaDataCom: String?,
+    val proximoValor: Double?,
+    val proximoPagamento: String?,
+)
+
+val RadarEntity.margemBazin: Double get() = (precoBazin / cotacao - 1) * 100
+val RadarEntity.margemGraham: Double? get() = precoGraham?.let { (it / cotacao - 1) * 100 }
+val RadarEntity.listaProventosPorAno: List<Double> get() = proventosPorAno.split(';').mapNotNull { it.toDoubleOrNull() }
+
+/** EBIT de cada trimestre já visto, para comparar com o mesmo trimestre do ano seguinte. */
+@Entity(tableName = "ebit_trimestre", primaryKeys = ["ticker", "dataBalanco"])
+data class EbitTrimestreEntity(
+    val ticker: String,
+    /** Data do balanço, ISO (aaaa-mm-dd). */
+    val dataBalanco: String,
+    val ebit: Double,
+)
+
+@Dao
+interface MercadoDao {
+
+    @Query("SELECT * FROM atualizacao WHERE sucesso = 1 ORDER BY quando DESC LIMIT 1")
+    fun ultimaComSucesso(): Flow<AtualizacaoEntity?>
+
+    @Query("SELECT * FROM atualizacao WHERE sucesso = 1 ORDER BY quando DESC LIMIT 1")
+    suspend fun ultimaComSucessoAgora(): AtualizacaoEntity?
+
+    @Query("SELECT * FROM atualizacao ORDER BY quando DESC LIMIT 1")
+    fun ultimaTentativa(): Flow<AtualizacaoEntity?>
+
+    @Query("SELECT * FROM acao_barata WHERE atualizacaoId = :id ORDER BY posicao")
+    fun acoes(id: Long): Flow<List<AcaoBarataEntity>>
+
+    @Query("SELECT * FROM acao_barata WHERE atualizacaoId = :id ORDER BY posicao")
+    suspend fun acoesAgora(id: Long): List<AcaoBarataEntity>
+
+    @Query("SELECT * FROM radar WHERE atualizacaoId = :id ORDER BY dyRecorrente DESC")
+    fun radar(id: Long): Flow<List<RadarEntity>>
+
+    @Query("SELECT * FROM ebit_trimestre")
+    suspend fun ebits(): List<EbitTrimestreEntity>
+
+    @Insert
+    suspend fun inserirAtualizacao(a: AtualizacaoEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun inserirAcoes(l: List<AcaoBarataEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun inserirRadar(l: List<RadarEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun inserirEbits(l: List<EbitTrimestreEntity>)
+
+    /** Guarda só as últimas atualizações, para o banco não crescer sem limite. */
+    @Query("DELETE FROM atualizacao WHERE id NOT IN (SELECT id FROM atualizacao ORDER BY quando DESC LIMIT :manter)")
+    suspend fun apagarAntigas(manter: Int)
+
+    @Query("DELETE FROM acao_barata WHERE atualizacaoId NOT IN (SELECT id FROM atualizacao)")
+    suspend fun apagarAcoesOrfas()
+
+    @Query("DELETE FROM radar WHERE atualizacaoId NOT IN (SELECT id FROM atualizacao)")
+    suspend fun apagarRadarOrfao()
+
+    /** Mais de 2 anos: já não serve para comparar trimestres. */
+    @Query("DELETE FROM ebit_trimestre WHERE dataBalanco < :limite")
+    suspend fun apagarEbitsAntigos(limite: String)
+}
+
+/** Quantas atualizações ficam guardadas. */
+const val ATUALIZACOES_GUARDADAS = 10
+
+@Database(
+    entities = [AtualizacaoEntity::class, AcaoBarataEntity::class, RadarEntity::class, EbitTrimestreEntity::class],
+    version = 1,
+    exportSchema = false,
+)
+abstract class BancoMercado : RoomDatabase() {
+    abstract fun dao(): MercadoDao
+
+    companion object {
+        @Volatile
+        private var instancia: BancoMercado? = null
+
+        fun obter(context: Context): BancoMercado =
+            instancia ?: synchronized(this) {
+                instancia ?: Room.databaseBuilder(context.applicationContext, BancoMercado::class.java, "mercado.db")
+                    .fallbackToDestructiveMigration(dropAllTables = true)
+                    .build()
+                    .also { instancia = it }
+            }
+    }
+}

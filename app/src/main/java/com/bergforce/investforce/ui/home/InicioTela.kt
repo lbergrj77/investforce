@@ -55,6 +55,11 @@ private val FundoIlustracao = Color(0xFF111111)
 fun InicioTela(
     abrirSimulador: () -> Unit,
     abrirComparador: () -> Unit,
+    abrirAcoesBaratas: () -> Unit = {},
+    abrirRadar: () -> Unit = {},
+    ultimaAtualizacao: String? = null,
+    resumoAcoes: String? = null,
+    totalRadar: Int? = null,
 ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -102,6 +107,30 @@ fun InicioTela(
             alturaIlustracao = 72,
             ilustracao = { desenharMiniaturaComparador() },
             aoTocar = abrirComparador,
+        )
+
+        CartaoVitrine(
+            rotulo = "GARIMPAR",
+            titulo = "Ações baratas",
+            resumo = "30 ações com EV/EBIT baixo e ROIC alto, filtros de qualidade, nota de 0 a 100 e alertas de queda." +
+                (ultimaAtualizacao?.let { "\nAtualizado em $it" + (resumoAcoes?.let { r -> " · $r" } ?: "") } ?: "\nAtualiza sozinho nos dias úteis, às 19h."),
+            textoBotao = "Ver a lista",
+            botaoCheio = false,
+            alturaIlustracao = 72,
+            ilustracao = { desenharMiniaturaAcoesBaratas() },
+            aoTocar = abrirAcoesBaratas,
+        )
+
+        CartaoVitrine(
+            rotulo = "RENDA",
+            titulo = "Radar de dividendos",
+            resumo = "Pagadoras recorrentes, preço justo de Bazin e Graham, margem de segurança e próximas datas-com." +
+                (totalRadar?.let { "\n$it ações com fundamentos ok na última atualização." } ?: ""),
+            textoBotao = "Abrir o radar",
+            botaoCheio = false,
+            alturaIlustracao = 72,
+            ilustracao = { desenharMiniaturaRadar() },
+            aoTocar = abrirRadar,
         )
 
         Spacer(Modifier.height(8.dp))
@@ -218,6 +247,62 @@ private fun DrawScope.desenharMiniaturaComparador() {
             topLeft = Offset(x, (90f - h) * sy),
             size = Size(34f * sx, h * sy),
             cornerRadius = CornerRadius(6.dp.toPx()),
+        )
+    }
+}
+
+/** Barras do mais barato (laranja, à esquerda) para o mais caro, com a linha de corte tracejada. */
+private fun DrawScope.desenharMiniaturaAcoesBaratas() {
+    val sx = size.width / 350f
+    val sy = size.height / 90f
+    val alturas = listOf(18f, 24f, 28f, 33f, 39f, 46f, 52f, 60f, 66f, 74f)
+    alturas.forEachIndexed { i, h ->
+        val x = (22f + i * 32f) * sx
+        drawRoundRect(
+            color = if (i < 6) Cores.Laranja else Cores.Borda,
+            topLeft = Offset(x, (86f - h) * sy),
+            size = Size(20f * sx, h * sy),
+            cornerRadius = CornerRadius(4.dp.toPx()),
+        )
+    }
+    drawLine(
+        Cores.Pessego.copy(alpha = 0.55f),
+        Offset(208f * sx, 6f * sy),
+        Offset(208f * sx, 88f * sy),
+        strokeWidth = 1.5.dp.toPx(),
+        pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 5.dp.toPx())),
+    )
+}
+
+/** Arcos de radar com alguns pontos (as pagadoras encontradas). */
+private fun DrawScope.desenharMiniaturaRadar() {
+    val centro = Offset(size.width / 2, size.height * 0.98f)
+    val raioMax = size.height * 0.9f
+    for (k in 1..3) {
+        val r = raioMax * k / 3
+        drawArc(
+            color = Cores.Borda,
+            startAngle = 180f,
+            sweepAngle = 180f,
+            useCenter = false,
+            topLeft = Offset(centro.x - r, centro.y - r),
+            size = Size(r * 2, r * 2),
+            style = Stroke(width = 1.5.dp.toPx()),
+        )
+    }
+    val angulo = Math.toRadians(-48.0)
+    drawLine(
+        Cores.Laranja,
+        centro,
+        Offset(centro.x + (raioMax * kotlin.math.cos(angulo)).toFloat(), centro.y + (raioMax * kotlin.math.sin(angulo)).toFloat()),
+        strokeWidth = 2.dp.toPx(),
+    )
+    listOf(Triple(-30.0, 0.55f, true), Triple(-70.0, 0.8f, false), Triple(-125.0, 0.45f, true), Triple(-150.0, 0.75f, false)).forEach { (graus, frac, forte) ->
+        val a = Math.toRadians(graus)
+        drawCircle(
+            if (forte) Cores.Pessego else Cores.Pessego.copy(alpha = 0.45f),
+            radius = 4.dp.toPx(),
+            center = Offset(centro.x + (raioMax * frac * kotlin.math.cos(a)).toFloat(), centro.y + (raioMax * frac * kotlin.math.sin(a)).toFloat()),
         )
     }
 }

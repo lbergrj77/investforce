@@ -1,0 +1,135 @@
+package com.bergforce.investforce.mercado
+
+import com.bergforce.investforce.acoesbaratas.AcoesBaratasCalculo
+import com.bergforce.investforce.acoesbaratas.Alerta
+import com.bergforce.investforce.acoesbaratas.Candidata
+import com.bergforce.investforce.acoesbaratas.Pontuada
+import com.bergforce.investforce.radar.AvaliadaRadar
+import com.bergforce.investforce.radar.RadarCalculo
+import java.time.LocalDate
+
+/** De onde vêm os dados. No app é o Fundamentus; nos testes, uma fonte falsa. */
+interface FonteMercado {
+    /** Tabela da bolsa toda, ou só de um setor. */
+    suspend fun resultado(setorId: Int? = null): List<LinhaResultado>
+    suspend fun detalhes(ticker: String): Detalhes?
+    suspend fun proventos(ticker: String): List<Provento>
+}
+
+/** Ação da carteira (ou da reserva) com alerta e marca de novidade. */
+data class AcaoFinal(val pontuada: Pontuada, val alerta: Alerta, val nova: Boolean)
+
+/** EBIT de um trimestre, guardado para comparar com o mesmo trimestre do ano seguinte. */
+data class EbitTrimestre(val ticker: String, val dataBalanco: LocalDate, val ebit: Double)
+
+data class ResultadoAtualizacao(
+    val acoes: List<AcaoFinal>,
+    val entraram: List<String>,
+    val sairam: List<String>,
+    val radar: List<AvaliadaRadar>,
+    val ebits: List<EbitTrimestre>,
+    val requisicoes: Int,
+) {
+    val carteira: List<AcaoFinal> get() = acoes.filter { !it.pontuada.reserva }
+    val alertas: Int get() = carteira.count { it.alerta.tipo == com.bergforce.investforce.acoesbaratas.TipoAlerta.QUEDA_PROPRIA }
+}
+
+/**
+ * Faz a atualização completa das duas ferramentas: busca, filtra, calcula a nota e os alertas.
+ * Não depende do Android: recebe a fonte de dados e o histórico de EBIT guardado.
+ */
+class AtualizadorMercado(
+    private val fonte: FonteMercado,
+    private val progresso: suspend (String) -> Unit = {},
+) {
+    private val cacheDetalhes = mutableMapOf<String, Detalhes?>()
+    private var requisicoes = 0
+
+    private suspend fun detalhes(ticker: String): Detalhes? =
+        if (cacheDetalhes.containsKey(ticker)) cacheDetalhes[ticker]
+        else {
+            requisicoes++
+            fonte.detalhes(ticker).also { cacheDetalhes[ticker] = it }
+        }
+
+    suspend fun executar(
+        hoje: LocalDate,
+        carteiraAnterior: List<String>?,
+        ebitAnoAnterior: (ticker: String, data: LocalDate) -> Double?,
+    ): ResultadoAtualizacao {
+        progresso("Buscando a tabela da bolsa…")
+        requisicoes++
+        val tabela = fonte.resultado()
+        if (tabela.isEmpty()) throw IllegalStateException("A tabela do Fundamentus veio vazia.")
+
+        // ---------------- Ferramenta 1: ações baratas
+        val fila = AcoesBaratasCalculo.fila(AcoesBaratasCalculo.universo(tabela))
+        val aprovadas = mutableListOf<Candidata>()
+        for ((ordem, f) in fila.withIndex()) {
+            if (aprovadas.size >= AcoesBaratasCalculo.TAMANHO_APROVADAS) break
+            if (AcoesBaratasCalculo.filtroTabela(f.linha) != null) continue
+            progresso("Ações baratas: analisando ${f.linha.ticker} (${aprovadas.size}/${AcoesBaratasCalculo.TAMANHO_APROVADAS} aprovadas)")
+            val d = detalhes(f.linha.ticker) ?: continue
+            if (AcoesBaratasCalculo.filtroDetalhes(d) != null) continue
+            aprovadas += AcoesBaratasCalculo.candidata(f, ordem, d)
+        }
+        val pontuadas = AcoesBaratasCalculo.pontuar(aprovadas)
+
+        // ---------------- Ferramenta 2: radar de dividendos
+        val universoRadar = Indicadores.umaClassePorEmpresa(tabela).filter { RadarCalculo.filtroTabela(it) == null }
+        val radar = mutableListOf<AvaliadaRadar>()
+        for ((i, l) in universoRadar.withIndex()) {
+            progresso("Radar de dividendos: analisando ${l.ticker} (${i + 1}/${universoRadar.size})")
+            val d = detalhes(l.ticker) ?: continue
+            if (RadarCalculo.filtroDetalhes(d) != null) continue
+            requisicoes++
+            val proventos = fonte.proventos(l.ticker)
+            RadarCalculo.avaliar(l, d, proventos, hoje)?.let { radar += it }
+        }
+
+        // ---------------- Alertas de queda (precisam dos pares do setor)
+        progresso("Conferindo as quedas de preço…")
+        val amostraBolsa = Indicadores.mediana(cacheDetalhes.values.mapNotNull { it?.variacao12m })
+        val medianaPorSetor = mutableMapOf<Int, Pair<Double?, String>>()
+        val acoes = pontuadas.map { p ->
+            val c = p.candidata
+            val caiu = (c.variacao12m ?: 0.0) <= AcoesBaratasCalculo.QUEDA_ALERTA
+            val alerta = if (!caiu) Alerta.NENHUM else {
+                val (mediana, descricao) = c.setorId?.let { id -> medianaPorSetor.getOrPut(id) { medianaDosPares(id, c) } }
+                    ?.takeIf { it.first != null }
+                    ?: (amostraBolsa to "amostra da bolsa, setor sem pares suficientes")
+                val anoAnterior = c.dataBalanco?.let { ebitAnoAnterior(c.ticker, it.minusYears(1)) }
+                AcoesBaratasCalculo.alerta(c, mediana, descricao, anoAnterior)
+            }
+            p to alerta
+        }
+
+        val carteiraAtual = acoes.filter { !it.first.reserva }.map { it.first.candidata.ticker }
+        val (entraram, sairam) = AcoesBaratasCalculo.comparar(carteiraAnterior, carteiraAtual)
+        val finais = acoes.map { (p, a) -> AcaoFinal(p, a, nova = p.candidata.ticker in entraram) }
+
+        val ebits = cacheDetalhes.values.filterNotNull().mapNotNull { d ->
+            val data = d.dataBalanco ?: return@mapNotNull null
+            val e = d.ebit3m ?: return@mapNotNull null
+            EbitTrimestre(d.ticker, data, e)
+        }
+        return ResultadoAtualizacao(finais, entraram, sairam, radar.sortedByDescending { it.dyRecorrente }, ebits, requisicoes)
+    }
+
+    /** Mediana da variação em 12 meses das empresas mais líquidas do mesmo setor (até 8). */
+    private suspend fun medianaDosPares(setorId: Int, c: Candidata): Pair<Double?, String> {
+        requisicoes++
+        val doSetor = runCatching { fonte.resultado(setorId) }.getOrDefault(emptyList())
+        val pares = Indicadores.umaClassePorEmpresa(doSetor)
+            .filter { it.empresaRaiz != c.ticker.take(4) && (it.liquidez ?: 0.0) > 0 }
+            .sortedByDescending { it.liquidez }
+            .take(MAX_PARES)
+        val variacoes = pares.mapNotNull { detalhes(it.ticker)?.variacao12m }
+        if (variacoes.size < 2) return null to ""
+        return Indicadores.mediana(variacoes) to "${variacoes.size} empresas de ${c.setor.ifBlank { "mesmo setor" }}"
+    }
+
+    companion object {
+        const val MAX_PARES = 8
+    }
+}

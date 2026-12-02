@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
+import com.bergforce.investforce.mercado.AgendadorMercado
+import com.bergforce.investforce.mercado.Notificacoes
 import com.bergforce.investforce.ui.Navegacao
 import com.bergforce.investforce.ui.theme.Cores
 import com.bergforce.investforce.ui.theme.TemaInvestForce
@@ -21,6 +23,9 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Cores.Fundo.toArgb()),
         )
         super.onCreate(savedInstanceState)
+        // Ações baratas e Radar de dividendos: atualização diária em segundo plano (dias úteis, ~19h)
+        Notificacoes.criarCanal(this)
+        AgendadorMercado.agendarDiaria(this)
         setContent {
             TemaInvestForce {
                 Surface(modifier = Modifier.fillMaxSize(), color = Cores.Fundo) {

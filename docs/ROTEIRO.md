@@ -62,5 +62,8 @@ Especificação: [COMPARADOR.md](COMPARADOR.md).
 
 ## Fase 5: ideias futuras
 
-- [ ] Ações Descontadas: ranking de ações por EV/EBIT com dados públicos. Precisa de uma decisão de arquitetura antes (buscar direto no celular ou num servidor). Ver as restrições de nome no CLAUDE.md.
+- [x] Ações baratas: ranking por EV/EBIT e ROIC com dados do Fundamentus, buscados direto no celular (sem servidor). Ver [ACOES.md](ACOES.md).
+- [x] Radar de dividendos: DY recorrente, histórico de proventos, Bazin e Graham. Ver [ACOES.md](ACOES.md).
+- [x] Atualização diária em segundo plano (WorkManager, dias úteis por volta das 19h), banco local (Room) e notificação com o resumo.
+- [ ] Conferir no celular a primeira atualização completa (tempo de busca e números contra o Fundamentus).
 - [ ] Widget na tela inicial com a Selic e o CDI do dia.

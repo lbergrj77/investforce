@@ -16,6 +16,7 @@ As fontes Inter e JetBrains Mono vêm embutidas no app, sob a licença SIL Open 
 | [docs/ROTEIRO.md](docs/ROTEIRO.md) | Fases da implementação, com checklist. |
 | [docs/SIMULADOR.md](docs/SIMULADOR.md) | Especificação do Simulador de Investimentos: campos, fórmulas e saídas. |
 | [docs/COMPARADOR.md](docs/COMPARADOR.md) | Especificação do Comparador de Investimentos: campos, fórmulas e saídas. |
+| [docs/ACOES.md](docs/ACOES.md) | Ações baratas e Radar de dividendos: fonte de dados, filtros, nota e alertas. |
 | [docs/PARAMETROS.md](docs/PARAMETROS.md) | Exportar e importar parâmetros (arquivo `.investforce.json` e links do site). |
 | [docs/CELULAR.md](docs/CELULAR.md) | Como desenvolver, compilar e instalar o app usando só o celular. |
 | [referencia/](referencia/) | As duas ferramentas originais do site, em HTML. São a fonte de verdade das fórmulas. |
@@ -28,7 +29,8 @@ As fontes Inter e JetBrains Mono vêm embutidas no app, sob a licença SIL Open 
 | Comparador de Investimentos | Pronto |
 | Exportar e importar parâmetros, links do site | Pronto |
 | Abrir arquivos e links no app | A fazer (fase 4) |
-| Ações Descontadas | Ideia futura (fase 5) |
+| Ações baratas (30 ações, nota de 0 a 100, alertas de queda) | Pronto ([docs/ACOES.md](docs/ACOES.md)) |
+| Radar de dividendos (DY recorrente, Bazin, Graham) | Pronto ([docs/ACOES.md](docs/ACOES.md)) |
 
 ## Como o APK é gerado
 
