@@ -31,6 +31,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import android.widget.Toast
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -100,7 +102,6 @@ fun SimuladorTela(aoVoltar: () -> Unit, vm: SimuladorViewModel = viewModel()) {
 @Composable
 private fun AbaParametros(vm: SimuladorViewModel) {
     val f = vm.formulario
-    val e = f.etapas.first()
     Column(
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier
@@ -108,31 +109,9 @@ private fun AbaParametros(vm: SimuladorViewModel) {
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
     ) {
-        CartaoSecao("Aportes") {
-            CampoDinheiro("Aporte inicial", e.inicialCentavos, { c -> vm.atualizarEtapa(0) { it.copy(inicialCentavos = c) } })
-            CampoDinheiro("Aporte mensal", e.mensalCentavos, { c -> vm.atualizarEtapa(0) { it.copy(mensalCentavos = c) } })
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                CampoDinheiro(
-                    "Aporte anual",
-                    e.anualCentavos,
-                    { c -> vm.atualizarEtapa(0) { it.copy(anualCentavos = c) } },
-                    modifier = Modifier.weight(1.4f),
-                    dica = "opcional",
-                )
-                Seletor(
-                    rotulo = "No mês de",
-                    opcoes = NOMES_MESES,
-                    selecionado = e.mesAnual - 1,
-                    aoSelecionar = { i -> vm.atualizarEtapa(0) { it.copy(mesAnual = i + 1) } },
-                    modifier = Modifier.weight(1f).padding(top = 8.dp),
-                )
-            }
-        }
-
-        CartaoSecao("Rentabilidade e prazo") {
-            CampoNumero("Rentabilidade anual", e.taxa, { t -> vm.atualizarEtapa(0) { it.copy(taxa = t) } }, sufixo = "% a.a.")
-            CampoNumero("Inflação anual", e.inflacao, { t -> vm.atualizarEtapa(0) { it.copy(inflacao = t) } }, sufixo = "% a.a.", dica = "opcional")
-            CampoNumero("Duração", e.anos, { t -> vm.atualizarEtapa(0) { it.copy(anos = t) } }, sufixo = "anos", decimal = false)
+        CartaoEtapas(vm)
+        vm.validacao.parametros?.let {
+            Text(ResumoEtapas.total(it), style = MaterialTheme.typography.bodySmall, color = Cores.TextoApagado)
         }
 
         CartaoSecao("Geral") {
@@ -162,6 +141,8 @@ private fun AbaParametros(vm: SimuladorViewModel) {
             )
         }
 
+        CartaoAvulsos(vm)
+
         Erros(vm.validacao.erros)
 
         Button(
@@ -174,6 +155,131 @@ private fun AbaParametros(vm: SimuladorViewModel) {
                 .height(52.dp),
         ) { Text("Ver resultado", fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 15.sp) }
         Spacer(Modifier.height(8.dp))
+    }
+}
+
+/** Carrossel de etapas: cada etapa tem aportes, rentabilidade, inflação e duração próprios. */
+@Composable
+private fun CartaoEtapas(vm: SimuladorViewModel) {
+    val contexto = LocalContext.current
+    val f = vm.formulario
+    val n = f.etapas.size
+    val k = vm.etapaAtual.coerceIn(0, n - 1)
+    val e = f.etapas[k]
+    CartaoSecao("Etapas") {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Etapa ${k + 1} de $n", fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Cores.Texto, modifier = Modifier.weight(1f))
+            IconButton(onClick = { vm.irParaEtapa(k - 1) }, enabled = k > 0, modifier = Modifier.semantics { contentDescription = "Etapa anterior" }) {
+                IconeVoltar(cor = if (k > 0) Cores.Laranja else Cores.TextoMaisApagado, tamanho = 20.dp)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                repeat(n) { i ->
+                    Box(
+                        Modifier
+                            .size(if (i == k) 9.dp else 7.dp)
+                            .background(if (i == k) Cores.Laranja else Cores.Borda, CircleShape)
+                    )
+                }
+            }
+            IconButton(onClick = { vm.irParaEtapa(k + 1) }, enabled = k < n - 1, modifier = Modifier.semantics { contentDescription = "Próxima etapa" }) {
+                com.bergforce.investforce.ui.componentes.IconeAvancar(cor = if (k < n - 1) Cores.Laranja else Cores.TextoMaisApagado, tamanho = 20.dp)
+            }
+        }
+
+        // key(k): ao trocar de etapa, os campos são recriados com os valores da nova etapa
+        androidx.compose.runtime.key(k) {
+            CampoDinheiro(
+                if (k == 0) "Aporte inicial" else "Aporte extra no início da etapa",
+                e.inicialCentavos,
+                { c -> vm.atualizarEtapa(k) { it.copy(inicialCentavos = c) } },
+                dica = if (k == 0) "0,00" else "opcional",
+            )
+            CampoDinheiro("Aporte mensal", e.mensalCentavos, { c -> vm.atualizarEtapa(k) { it.copy(mensalCentavos = c) } })
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                CampoDinheiro(
+                    "Aporte anual",
+                    e.anualCentavos,
+                    { c -> vm.atualizarEtapa(k) { it.copy(anualCentavos = c) } },
+                    modifier = Modifier.weight(1.4f),
+                    dica = "opcional",
+                )
+                Seletor(
+                    rotulo = "No mês de",
+                    opcoes = NOMES_MESES,
+                    selecionado = e.mesAnual - 1,
+                    aoSelecionar = { i -> vm.atualizarEtapa(k) { it.copy(mesAnual = i + 1) } },
+                    modifier = Modifier.weight(1f).padding(top = 8.dp),
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                CampoNumero("Rentabilidade", e.taxa, { t -> vm.atualizarEtapa(k) { it.copy(taxa = t) } }, Modifier.weight(1f), sufixo = "% a.a.")
+                CampoNumero("Inflação", e.inflacao, { t -> vm.atualizarEtapa(k) { it.copy(inflacao = t) } }, Modifier.weight(1f), sufixo = "% a.a.", dica = "opc.")
+            }
+            CampoNumero("Duração", e.anos, { t -> vm.atualizarEtapa(k) { it.copy(anos = t) } }, sufixo = "anos", decimal = false)
+        }
+        vm.validacao.parametros?.let {
+            Text(ResumoEtapas.daEtapa(it, k), style = MaterialTheme.typography.bodySmall, color = Cores.TextoApagado)
+        }
+
+        val clonar = vm.inserindoClone
+        if (clonar == null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (n < SimuladorFormulario.MAX_ETAPAS) {
+                    BotaoTexto("+ Adicionar", { vm.abrirInsercao(clonar = false) })
+                    BotaoTexto("Clonar", { vm.abrirInsercao(clonar = true) })
+                }
+                if (n > 1) BotaoTexto("Remover", { vm.removerEtapaAtual() })
+            }
+        } else {
+            val opcoes = (0 until n).map { "Antes da etapa ${it + 1}" } + "Depois da etapa $n (no fim)"
+            Seletor(
+                rotulo = if (clonar) "Onde colocar a cópia da etapa ${k + 1}?" else "Onde colocar a nova etapa?",
+                opcoes = opcoes,
+                selecionado = vm.posicaoInsercao.coerceIn(0, n),
+                aoSelecionar = { vm.posicaoInsercao = it },
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Button(
+                    onClick = {
+                        vm.confirmarInsercao()?.let { Toast.makeText(contexto, it, Toast.LENGTH_SHORT).show() }
+                    },
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(containerColor = Cores.Laranja, contentColor = Cores.Fundo),
+                ) { Text("Inserir", fontFamily = Inter, fontWeight = FontWeight.SemiBold) }
+                BotaoTexto("Cancelar", { vm.cancelarInsercao() })
+            }
+        }
+    }
+}
+
+/** Aportes avulsos: valores únicos num mês do calendário (venda de um bem, bônus...). */
+@Composable
+private fun CartaoAvulsos(vm: SimuladorViewModel) {
+    val f = vm.formulario
+    val p = vm.validacao.parametros
+    CartaoSecao("Aportes avulsos") {
+        if (f.avulsos.isEmpty()) {
+            Text(
+                "Valores únicos, como a venda de um bem ou um bônus. Avulsos no mesmo mês são somados.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Cores.TextoApagado,
+            )
+        }
+        f.avulsos.forEachIndexed { i, a ->
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Aporte avulso ${i + 1}", style = MaterialTheme.typography.bodySmall, color = Cores.TextoApagado, modifier = Modifier.weight(1f))
+                    BotaoTexto("Remover", { vm.removerAvulso(i) })
+                }
+                SeletorMesAno("Mês", a.mes) { novo -> vm.atualizarAvulso(i, a.copy(mes = novo)) }
+                CampoDinheiro("Valor", a.valorCentavos, { c -> vm.atualizarAvulso(i, a.copy(valorCentavos = c)) })
+                p?.let { ValidadorSimulador.avisoAvulsoForaDoPeriodo(it, a.mes) }?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = Cores.Pessego)
+                }
+            }
+            if (i < f.avulsos.size - 1) HorizontalDivider(color = Cores.Linha)
+        }
+        BotaoTexto("+ Adicionar aporte avulso", { vm.adicionarAvulso() })
     }
 }
 

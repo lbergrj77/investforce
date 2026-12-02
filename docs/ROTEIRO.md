@@ -31,7 +31,7 @@ Especificação: [SIMULADOR.md](SIMULADOR.md).
 
 - [x] `SimuladorCalculo.kt` com testes que reproduzem os casos da spec.
 - [x] Formulário básico: uma etapa, idade, início, aporte no início ou no fim do mês, inflação real e reajuste, metas de saldo e de rendimento.
-- [ ] Formulário completo: etapas (carrossel com adicionar, clonar, remover e escolher a posição) e aportes avulsos.
+- [x] Formulário completo: etapas (carrossel com adicionar, clonar, remover e escolher a posição) e aportes avulsos.
 - [x] Cartões KPI: Saldo final, Total investido, Juros ganhos, Rendimento mensal (com o "i" explicativo).
 - [x] Gráfico em Canvas: Saldo × Total investido, ou Rendimento mensal; divisões de etapas; linhas de metas com marcador e rótulo; toque mostra o detalhe do mês.
 - [x] Tabela anual e mensal, com rolagem horizontal e o mês da meta destacado.

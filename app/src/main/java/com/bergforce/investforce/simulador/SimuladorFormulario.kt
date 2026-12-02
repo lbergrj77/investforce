@@ -40,10 +40,59 @@ data class SimuladorFormulario(
     val temInflacao: Boolean
         get() = etapas.any { e -> Formatos.lerNumero(e.inflacao).let { it != null && !it.isNaN() && it != 0.0 } }
 
+    /**
+     * Insere uma etapa na [posicao] (0 = antes da primeira; etapas.size = no fim).
+     * Clonar copia tudo da etapa [atual]; uma etapa nova herda taxa, inflação e mês do
+     * aporte anual, deixa os aportes em branco e dura 5 anos (como no site).
+     */
+    fun inserirEtapa(atual: Int, posicao: Int, clonar: Boolean): SimuladorFormulario {
+        if (etapas.size >= MAX_ETAPAS) return this
+        val base = etapas[atual.coerceIn(etapas.indices)]
+        val nova = if (clonar) base else EtapaFormulario(
+            inicialCentavos = null,
+            mensalCentavos = null,
+            anualCentavos = null,
+            mesAnual = base.mesAnual,
+            taxa = base.taxa,
+            inflacao = base.inflacao,
+            anos = "5",
+        )
+        val lista = etapas.toMutableList().apply { add(posicao.coerceIn(0, size), nova) }
+        return copy(etapas = lista)
+    }
+
+    /** Remove a etapa [indice]; sempre sobra pelo menos uma. */
+    fun removerEtapa(indice: Int): SimuladorFormulario {
+        if (etapas.size <= 1 || indice !in etapas.indices) return this
+        return copy(etapas = etapas.toMutableList().apply { removeAt(indice) })
+    }
+
     companion object {
         const val MAX_ETAPAS = 8
         const val MAX_ANOS = 80
+
+        /** Formulário zerado, como o botão "Limpar" do site. */
+        fun limpo(inicio: AnoMes) = SimuladorFormulario(
+            etapas = listOf(EtapaFormulario(inicialCentavos = null, mensalCentavos = null)),
+            inicio = inicio,
+        )
     }
+}
+
+/** Textos de resumo abaixo do carrossel de etapas, como o stageSummary() do site. */
+object ResumoEtapas {
+    /** "Do ano 0 ao ano 10 da simulação · dos 35 aos 45 anos de idade" */
+    fun daEtapa(p: ParametrosSimulacao, indice: Int): String {
+        val ini = p.etapas.take(indice).sumOf { it.anos }
+        val fim = ini + p.etapas[indice].anos
+        return "Do ano $ini ao ano $fim da simulação" + (p.idade?.let { " · dos ${it + ini} aos ${it + fim} anos de idade" } ?: "")
+    }
+
+    /** "Período total: 30 anos em 2 etapas · você terá 65 anos no fim" */
+    fun total(p: ParametrosSimulacao): String =
+        "Período total: ${p.anosTotais} anos" +
+            (if (p.etapas.size > 1) " em ${p.etapas.size} etapas" else "") +
+            (p.idade?.let { " · você terá ${it + p.anosTotais} anos no fim" } ?: "")
 }
 
 /** Resultado da validação: parâmetros prontos (se não houver erro) e as mensagens de erro. */

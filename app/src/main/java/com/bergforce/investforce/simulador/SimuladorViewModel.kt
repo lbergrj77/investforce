@@ -21,6 +21,17 @@ class SimuladorViewModel : ViewModel() {
 
     var tabelaAnual by mutableStateOf(true)
 
+    /** Etapa mostrada no carrossel. */
+    var etapaAtual by mutableIntStateOf(0)
+        private set
+
+    /** Inserção de etapa em andamento: null = nenhuma, true = clonar, false = nova. */
+    var inserindoClone by mutableStateOf<Boolean?>(null)
+        private set
+
+    /** Posição escolhida para a nova etapa (0 = antes da primeira). */
+    var posicaoInsercao by mutableIntStateOf(1)
+
     /** Mês tocado no gráfico (null = nenhum). */
     var mesSelecionado by mutableStateOf<Int?>(null)
 
@@ -51,9 +62,56 @@ class SimuladorViewModel : ViewModel() {
         }
     }
 
-    /** Volta tudo ao padrão do site. */
+    fun irParaEtapa(indice: Int) {
+        inserindoClone = null
+        etapaAtual = indice.coerceIn(formulario.etapas.indices)
+    }
+
+    /** Abre a escolha de posição; o padrão é logo depois da etapa atual. */
+    fun abrirInsercao(clonar: Boolean) {
+        if (formulario.etapas.size >= SimuladorFormulario.MAX_ETAPAS) return
+        inserindoClone = clonar
+        posicaoInsercao = etapaAtual + 1
+    }
+
+    fun cancelarInsercao() {
+        inserindoClone = null
+    }
+
+    /** Insere a etapa e mostra ela. Devolve a mensagem de confirmação. */
+    fun confirmarInsercao(): String? {
+        val clonar = inserindoClone ?: return null
+        val pos = posicaoInsercao.coerceIn(0, formulario.etapas.size)
+        atualizar { it.inserirEtapa(etapaAtual, pos, clonar) }
+        inserindoClone = null
+        etapaAtual = pos
+        return if (clonar) "Cópia inserida como etapa ${pos + 1}." else "Etapa ${pos + 1} criada."
+    }
+
+    fun removerEtapaAtual() {
+        if (formulario.etapas.size <= 1) return
+        atualizar { it.removerEtapa(etapaAtual) }
+        etapaAtual = etapaAtual.coerceAtMost(formulario.etapas.size - 1)
+    }
+
+    /** Novo aporte avulso, sugerindo o mês de início + 1 ano (como no site). */
+    fun adicionarAvulso() = atualizar { f ->
+        f.copy(avulsos = f.avulsos + AvulsoFormulario(f.inicio.mais(12), null))
+    }
+
+    fun atualizarAvulso(indice: Int, novo: AvulsoFormulario) = atualizar { f ->
+        f.copy(avulsos = f.avulsos.mapIndexed { i, a -> if (i == indice) novo else a })
+    }
+
+    fun removerAvulso(indice: Int) = atualizar { f ->
+        f.copy(avulsos = f.avulsos.filterIndexed { i, _ -> i != indice })
+    }
+
+    /** Zera o formulário, como o botão "Limpar" do site. */
     fun limpar() {
-        formulario = SimuladorFormulario(inicio = mesAtual())
+        formulario = SimuladorFormulario.limpo(mesAtual())
+        etapaAtual = 0
+        inserindoClone = null
         mesSelecionado = null
     }
 
