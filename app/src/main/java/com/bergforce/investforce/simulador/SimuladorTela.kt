@@ -28,6 +28,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -271,7 +275,7 @@ private fun CartaoAvulsos(vm: SimuladorViewModel) {
                     Text("Aporte avulso ${i + 1}", style = MaterialTheme.typography.bodySmall, color = Cores.TextoApagado, modifier = Modifier.weight(1f))
                     BotaoTexto("Remover", { vm.removerAvulso(i) })
                 }
-                SeletorMesAno("Mês", a.mes) { novo -> vm.atualizarAvulso(i, a.copy(mes = novo)) }
+                SeletorMesAno("Data do aporte", a.mes) { novo -> vm.atualizarAvulso(i, a.copy(mes = novo)) }
                 CampoDinheiro("Valor", a.valorCentavos, { c -> vm.atualizarAvulso(i, a.copy(valorCentavos = c)) })
                 p?.let { ValidadorSimulador.avisoAvulsoForaDoPeriodo(it, a.mes) }?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = Cores.Pessego)
@@ -283,27 +287,32 @@ private fun CartaoAvulsos(vm: SimuladorViewModel) {
     }
 }
 
-/** Escolha de mês/ano com setas, sem teclado. */
+/**
+ * Mês e ano em campos separados: o mês num menu e o ano digitado (4 dígitos).
+ * O ano só é aplicado quando for válido; enquanto isso o campo mostra o que foi digitado.
+ */
 @Composable
 private fun SeletorMesAno(rotulo: String, valor: AnoMes, aoMudar: (AnoMes) -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Cores.Superficie, RoundedCornerShape(12.dp))
-            .border(1.dp, Cores.Borda, RoundedCornerShape(12.dp))
-            .padding(horizontal = 4.dp),
-    ) {
-        IconButton(onClick = { aoMudar(valor.mais(-1)) }, modifier = Modifier.semantics { contentDescription = "Mês anterior" }) {
-            IconeVoltar(cor = Cores.TextoApagado, tamanho = 20.dp)
-        }
-        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(rotulo, style = MaterialTheme.typography.bodySmall, color = Cores.TextoApagado)
-            Text("${NOMES_MESES[valor.mes - 1]} de ${valor.ano}", style = MaterialTheme.typography.bodyLarge, color = Cores.Texto)
-        }
-        IconButton(onClick = { aoMudar(valor.mais(1)) }, modifier = Modifier.semantics { contentDescription = "Próximo mês" }) {
-            com.bergforce.investforce.ui.componentes.IconeAvancar(cor = Cores.TextoApagado, tamanho = 20.dp)
-        }
+    var anoTexto by remember(valor.ano) { mutableStateOf(valor.ano.toString()) }
+    Text(rotulo, style = MaterialTheme.typography.bodySmall, color = Cores.TextoApagado)
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Seletor(
+            rotulo = "Mês",
+            opcoes = NOMES_MESES,
+            selecionado = valor.mes - 1,
+            aoSelecionar = { i -> aoMudar(AnoMes(valor.ano, i + 1)) },
+            modifier = Modifier.weight(1.3f).padding(top = 8.dp),
+        )
+        CampoNumero(
+            "Ano",
+            anoTexto,
+            { t ->
+                anoTexto = t.filter { it.isDigit() }.take(4)
+                anoTexto.toIntOrNull()?.takeIf { anoTexto.length == 4 && it in 1900..2200 }?.let { aoMudar(AnoMes(it, valor.mes)) }
+            },
+            Modifier.weight(1f),
+            decimal = false,
+        )
     }
 }
 
