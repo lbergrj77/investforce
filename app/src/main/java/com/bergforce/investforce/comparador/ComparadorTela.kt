@@ -210,20 +210,14 @@ private fun CartaoInvestimento(vm: ComparadorViewModel, i: Int, inv: Investiment
         if (inv.indexador == Indexador.POUPANCA) {
             Text("Calculada pela regra oficial, com a Selic e a TR informadas.", style = MaterialTheme.typography.bodySmall, color = Cores.TextoApagado)
         } else {
-            ParDeCampos(
-                esquerda = { m ->
-                    CampoNumero(
-                        if (inv.indexador.prefixo.isNotEmpty()) "${inv.indexador.prefixo} taxa" else "Taxa",
-                        inv.taxa,
-                        { t -> vm.atualizarInvestimento(i) { it.copy(taxa = t) } },
-                        m,
-                        sufixo = inv.indexador.unidade,
-                    )
-                },
-                direita = { m ->
-                    CampoNumero("Custos anuais", inv.custo, { t -> vm.atualizarInvestimento(i) { it.copy(custo = t) } }, m, sufixo = "% a.a.", dica = "0")
-                },
+            // Taxa e custos anuais sempre um embaixo do outro
+            CampoNumero(
+                if (inv.indexador.prefixo.isNotEmpty()) "${inv.indexador.prefixo} taxa" else "Taxa",
+                inv.taxa,
+                { t -> vm.atualizarInvestimento(i) { it.copy(taxa = t) } },
+                sufixo = inv.indexador.unidade,
             )
+            CampoNumero("Custos anuais", inv.custo, { t -> vm.atualizarInvestimento(i) { it.copy(custo = t) } }, sufixo = "% a.a.", dica = "0")
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Etiqueta(if (inv.tipo.temIr) "IR regressivo" else "Isento de IR", destaque = true)
