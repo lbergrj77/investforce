@@ -5,11 +5,25 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.bergforce.investforce.util.ArquivoParametros
+import com.bergforce.investforce.util.Armazenamento
+import com.bergforce.investforce.util.LeituraArquivo
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.launch
+import java.time.OffsetDateTime
 import java.time.YearMonth
 
-/** Estado da tela do Simulador. O cálculo é refeito sozinho a cada mudança no formulário. */
-class SimuladorViewModel : ViewModel() {
+/**
+ * Estado da tela do Simulador. O cálculo é refeito sozinho a cada mudança no formulário,
+ * e a última simulação fica guardada no aparelho (DataStore).
+ */
+@OptIn(FlowPreview::class)
+class SimuladorViewModel(app: Application) : AndroidViewModel(app) {
 
     var formulario by mutableStateOf(SimuladorFormulario(inicio = mesAtual()))
         private set
@@ -113,6 +127,79 @@ class SimuladorViewModel : ViewModel() {
         etapaAtual = 0
         inserindoClone = null
         mesSelecionado = null
+    }
+
+    // ------------------------------------------------------------ parâmetros
+
+    fun textos(): TextosSimulador = ParametrosSimulador.paraTextos(formulario, modoGrafico, tabelaAnual)
+
+    fun link(): String = ParametrosSimulador.paraLink(textos())
+
+    fun arquivoJson(): String = ArquivoParametros.gerarSimulador(textos(), OffsetDateTime.now().withNano(0).toString())
+
+    /** Aplica parâmetros vindos de um link ou arquivo. */
+    fun aplicar(imp: ImportacaoSimulador) {
+        formulario = imp.formulario
+        modoGrafico = imp.modoGrafico
+        tabelaAnual = imp.tabelaAnual
+        etapaAtual = 0
+        inserindoClone = null
+        mesSelecionado = null
+    }
+
+    /** Carrega um link do site. Devolve a mensagem para o usuário. */
+    fun carregarLink(texto: String): String {
+        val link = texto.trim()
+        if (!ParametrosSimulador.ehLinkDoSimulador(link)) return "Não encontrei um link do Simulador na área de transferência."
+        val t = ParametrosSimulador.deLink(link) ?: return "Esse link não tem parâmetros."
+        val imp = ParametrosSimulador.deTextos(t, mesAtual())
+        aplicar(imp)
+        return mensagemCarregado(imp)
+    }
+
+    /** Carrega um arquivo .investforce.json. Devolve a mensagem para o usuário. */
+    fun carregarArquivo(conteudo: String): String = when (val l = ArquivoParametros.ler(conteudo)) {
+        is LeituraArquivo.Erro -> l.mensagem
+        is LeituraArquivo.OutraFerramenta ->
+            if (l.ferramenta == "comparador") "Este arquivo é do Comparador. Abra-o pelo Comparador."
+            else "Este arquivo é de outra ferramenta (${l.ferramenta})."
+        is LeituraArquivo.Simulador -> {
+            val imp = ParametrosSimulador.deTextos(l.textos, mesAtual())
+            aplicar(imp.copy(avisos = l.avisos + imp.avisos))
+            mensagemCarregado(imp.copy(avisos = l.avisos + imp.avisos))
+        }
+    }
+
+    private fun mensagemCarregado(imp: ImportacaoSimulador): String = when (imp.avisos.size) {
+        0 -> "Parâmetros carregados."
+        1 -> "Parâmetros carregados. ${imp.avisos[0]}"
+        else -> "Parâmetros carregados (${imp.avisos.size} campos ignorados)."
+    }
+
+    // ------------------------------------------------------------ última simulação
+
+    init {
+        viewModelScope.launch {
+            try {
+                Armazenamento.ler(getApplication<Application>(), Armazenamento.ULTIMA_SIMULACAO)?.let { json ->
+                    (ArquivoParametros.ler(json) as? LeituraArquivo.Simulador)?.let {
+                        aplicar(ParametrosSimulador.deTextos(it.textos, mesAtual()))
+                    }
+                }
+            } catch (e: Exception) {
+                // Dados guardados ilegíveis: segue com o padrão
+            }
+            // Só começa a gravar depois de ler o que estava guardado, para não sobrescrever com o padrão
+            snapshotFlow { Triple(formulario, modoGrafico, tabelaAnual) }
+                .debounce(600)
+                .collect {
+                    try {
+                        Armazenamento.gravar(getApplication<Application>(), Armazenamento.ULTIMA_SIMULACAO, arquivoJson())
+                    } catch (e: Exception) {
+                        // Falha ao gravar não pode travar a tela
+                    }
+                }
+        }
     }
 
     companion object {

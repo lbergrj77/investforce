@@ -40,8 +40,8 @@ Especificação: [SIMULADOR.md](SIMULADOR.md).
   - [x] CSV (padrão BR: `;`, vírgula decimal, BOM UTF-8).
   - [x] Excel `.xlsx` com 2 abas ("Parâmetros" e "Mês a mês", moeda formatada, 1ª linha congelada).
   - [x] PDF A4: cabeçalho, parâmetros, gráfico, resumo anual, mês a mês, rodapé com aviso e numeração.
-- [ ] **Parâmetros:** exportar/importar `.investforce.json`, copiar/compartilhar/colar link do site ([PARAMETROS.md](PARAMETROS.md)).
-- [ ] Guardar a última simulação (DataStore) e botão "Limpar".
+- [x] **Parâmetros:** exportar/importar `.investforce.json`, copiar/compartilhar/colar link do site ([PARAMETROS.md](PARAMETROS.md)).
+- [x] Guardar a última simulação (DataStore) e botão "Limpar".
 
 ## Fase 3: Comparador de Investimentos
 

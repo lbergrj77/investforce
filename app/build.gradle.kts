@@ -19,7 +19,7 @@ android {
         minSdk = 26
         targetSdk = 37
         versionCode = numeroDoBuild
-        versionName = "0.4.1"
+        versionName = "0.5.0"
     }
 
     signingConfigs {
@@ -64,6 +64,10 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
+    // JSON dos arquivos de parâmetros (API de árvore, sem plugin do compilador)
+    implementation(libs.kotlinx.serialization.json)
+    // Guarda a última simulação
+    implementation(libs.androidx.datastore.preferences)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)

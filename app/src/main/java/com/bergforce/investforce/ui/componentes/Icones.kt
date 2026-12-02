@@ -84,3 +84,12 @@ fun IconeComparador(modifier: Modifier = Modifier, cor: Color = Cores.Laranja, t
         }
     }
 }
+
+/** Três pontinhos verticais (menu "mais opções"). */
+@Composable
+fun IconeMais(modifier: Modifier = Modifier, cor: Color = Cores.Texto, tamanho: Dp = 24.dp) {
+    Canvas(modifier.size(tamanho)) {
+        val u = size.width / 24f
+        listOf(5f, 12f, 19f).forEach { y -> drawCircle(cor, radius = 1.8f * u, center = Offset(12f * u, y * u)) }
+    }
+}
