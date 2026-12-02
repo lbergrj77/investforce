@@ -10,7 +10,7 @@ Resumo da tela: compara até 6 investimentos de renda fixa lado a lado e mostra 
 |---|---|---|
 | Valor inicial | ≥ 0 | 10.000,00 |
 | Aporte mensal | ≥ 0, opcional | 1.000,00 |
-| Prazo + unidade **Anos** \| **Meses** | anos de 1 a 50, meses de 1 a 600. Trocar a unidade converte o número. | 5 anos |
+| Prazo + unidade **Anos** \| **Meses** | anos de 1 a 50, meses de 1 a 600. Trocar a unidade converte o número. | 5 anos no site; **2 anos no app** (pedido do dono, 01/12/2026) |
 | Selic, CDI (% a.a.) | obrigatórios, de 0 a 100 | 13,75 / 13,65 |
 | IPCA, TR (% a.a.) | opcionais; IPCA de −20 a 100, TR de 0 a 20 | 4,96 / 2,05 |
 
@@ -50,6 +50,8 @@ Cada um tem **nome** (até 40 caracteres), **tipo**, **indexador**, **taxa**, **
 Taxa padrão ao trocar de indexador: % do CDI = 100; CDI + taxa = 1,00; Prefixado = 13,00; IPCA + taxa = 7,00; Selic + taxa = 0,00. Ao trocar de tipo: se o indexador atual não servir, use o primeiro do tipo; o custo volta ao padrão do tipo; se o nome era o padrão, ele vira o nome curto do novo tipo. Tags no cartão: "IR regressivo" ou "Isento de IR", a garantia e, no Tesouro Selic, "Custódia isenta até R$ 10 mil".
 
 **Exemplo inicial** ("Restaurar exemplo"): CDB 100% do CDI · LCI 90% do CDI · Tesouro Selic +0,05 (custo 0,20) · Tesouro IPCA+ 7,50% (custo 0,20) · Poupança.
+
+> **Exemplo inicial do app (pedido do dono em 01/12/2026, diferente do site):** sem Poupança e sem Tesouro Direto. Os 6 investimentos são: CDB 100% do CDI · LCI 90% do CDI · LCA (% do CDI) · CDB prefixado · CDB IPCA+ · LCA IPCA+. As taxas de LCA, CDB prefixado, CDB IPCA+ e LCA IPCA+ serão definidas na fase 3 (valores próximos do mercado, ajustáveis).
 
 ## Cálculo
 

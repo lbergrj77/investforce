@@ -29,12 +29,13 @@ Dica para usar com o Claude Code pelo celular: peça uma fase (ou parte dela) po
 
 Especificação: [SIMULADOR.md](SIMULADOR.md).
 
-- [ ] `SimuladorCalculo.kt` com testes que reproduzem os casos da spec.
-- [ ] Formulário: etapas (carrossel com adicionar, clonar, remover e escolher a posição), aportes avulsos, idade, início, aporte no início ou no fim do mês, inflação real e reajuste, metas de saldo e de rendimento.
-- [ ] Cartões KPI: Saldo final, Total investido, Juros ganhos, Rendimento mensal (com o "i" explicativo).
-- [ ] Gráfico em Canvas: Saldo × Total investido, ou Rendimento mensal; divisões de etapas; linhas de metas com marcador e rótulo; toque mostra o detalhe do mês.
-- [ ] Tabela anual e mensal, com rolagem horizontal e o mês da meta destacado.
-- [ ] Cartão "Metas" com quando cada meta é atingida.
+- [x] `SimuladorCalculo.kt` com testes que reproduzem os casos da spec.
+- [x] Formulário básico: uma etapa, idade, início, aporte no início ou no fim do mês, inflação real e reajuste, metas de saldo e de rendimento.
+- [ ] Formulário completo: etapas (carrossel com adicionar, clonar, remover e escolher a posição) e aportes avulsos.
+- [x] Cartões KPI: Saldo final, Total investido, Juros ganhos, Rendimento mensal (com o "i" explicativo).
+- [x] Gráfico em Canvas: Saldo × Total investido, ou Rendimento mensal; divisões de etapas; linhas de metas com marcador e rótulo; toque mostra o detalhe do mês.
+- [x] Tabela anual e mensal, com rolagem horizontal e o mês da meta destacado.
+- [x] Cartão "Metas" com quando cada meta é atingida.
 - [ ] **Exportar resultados** (mesmo conteúdo do site, ver "Exportação" na spec):
   - [ ] CSV (padrão BR: `;`, vírgula decimal, BOM UTF-8).
   - [ ] Excel `.xlsx` com 2 abas ("Parâmetros" e "Mês a mês", moeda formatada, 1ª linha congelada).
