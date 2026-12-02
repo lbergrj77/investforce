@@ -47,12 +47,12 @@ Especificação: [SIMULADOR.md](SIMULADOR.md).
 
 Especificação: [COMPARADOR.md](COMPARADOR.md).
 
-- [ ] `ComparadorCalculo.kt` com testes (IR regressivo por lote, custos, poupança, TIR).
-- [ ] `IndicadoresBcb.kt`: busca Selic, CDI, TR e IPCA (Focus), com timeout de 8 s e os valores de referência como reserva. Não sobrescreve um campo já editado.
-- [ ] Formulário: valor inicial, aporte mensal, prazo (anos ou meses), indicadores, lista de até 6 investimentos (tipo, indexador, taxa, custos), "Restaurar exemplo".
-- [ ] Ranking pelo valor líquido, gráfico do valor líquido no tempo, tabela detalhada e cartão de taxa equivalente isento × tributado.
-- [ ] **Parâmetros:** exportar/importar `.investforce.json`, copiar/compartilhar/colar link do site ([PARAMETROS.md](PARAMETROS.md)).
-- [ ] Guardar a última comparação (DataStore).
+- [x] `ComparadorCalculo.kt` com testes (IR regressivo por lote, custos, poupança, TIR).
+- [x] `IndicadoresBcb.kt`: busca Selic, CDI, TR e IPCA (Focus), com timeout de 8 s e os valores de referência como reserva. Não sobrescreve um campo já editado.
+- [x] Formulário: valor inicial, aporte mensal, prazo (anos ou meses), indicadores, lista de até 6 investimentos (tipo, indexador, taxa, custos), "Restaurar exemplo".
+- [x] Ranking pelo valor líquido, gráfico do valor líquido no tempo, tabela detalhada e cartão de taxa equivalente isento × tributado.
+- [x] **Parâmetros:** exportar/importar `.investforce.json`, copiar/compartilhar/colar link do site ([PARAMETROS.md](PARAMETROS.md)).
+- [x] Guardar a última comparação (DataStore).
 
 ## Fase 4: integração e acabamento
 

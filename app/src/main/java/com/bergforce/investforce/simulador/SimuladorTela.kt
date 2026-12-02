@@ -82,7 +82,7 @@ fun SimuladorTela(aoVoltar: () -> Unit, vm: SimuladorViewModel = viewModel()) {
         ) {
             IconButton(onClick = aoVoltar, modifier = Modifier.semantics { contentDescription = "Voltar" }) { IconeVoltar() }
             Text("Simulador", style = MaterialTheme.typography.titleLarge, color = Cores.Texto, modifier = Modifier.weight(1f))
-            MenuParametros(vm)
+            MenuSimulador(vm)
         }
         Segmentado(
             opcoes = listOf("Parâmetros", "Resultado", "Tabela"),

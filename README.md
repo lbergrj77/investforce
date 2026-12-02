@@ -6,7 +6,7 @@ App Android nativo (Kotlin + Jetpack Compose) com as ferramentas de investimento
 
 ## Estado atual
 
-**Fase 1 (esqueleto) pronta:** tela inicial, navegação, tema, formatos numéricos com testes e o workflow que gera o APK. As ferramentas aparecem como "Em construção" até as fases 2 e 3 do [roteiro](docs/ROTEIRO.md).
+**Simulador e Comparador prontos** (fases 1 a 3 do [roteiro](docs/ROTEIRO.md)), com os mesmos cálculos do site, exportação e parâmetros.
 
 As fontes Inter e JetBrains Mono vêm embutidas no app, sob a licença SIL Open Font License ([licencas/](licencas/)).
 
@@ -24,9 +24,9 @@ As fontes Inter e JetBrains Mono vêm embutidas no app, sob a licença SIL Open 
 
 | Ferramenta | Situação |
 |---|---|
-| Simulador de Investimentos, com exportação Excel/CSV/PDF | A fazer (fase 2) |
-| Comparador de Investimentos | A fazer (fase 3) |
-| Exportar e importar parâmetros, links do site | A fazer (fases 2 e 3) |
+| Simulador de Investimentos, com exportação Excel/CSV/PDF | Pronto |
+| Comparador de Investimentos | Pronto |
+| Exportar e importar parâmetros, links do site | Pronto |
 | Abrir arquivos e links no app | A fazer (fase 4) |
 | Ações Descontadas | Ideia futura (fase 5) |
 

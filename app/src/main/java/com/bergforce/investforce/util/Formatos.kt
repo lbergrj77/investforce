@@ -26,6 +26,23 @@ object Formatos {
     /** Número com até 2 casas, sem zeros sobrando: `10,5` (igual ao `PCT` do site). */
     fun numero(valor: Double): String = decimal(valor, 0, 2)
 
+    /** Número com até 1 casa: `86,8` (igual ao `PCT1` do Comparador). */
+    fun numero1(valor: Double): String = decimal(valor, 0, 1)
+
+    /**
+     * Valores compactos do Comparador (igual ao `compact` dele, com 1 casa):
+     * `R$ 97,6 mil`, `R$ 1,2 mi`. Abaixo de mil, moeda sem centavos.
+     */
+    fun compactoComparador(valor: Double): String {
+        val a = kotlin.math.abs(valor)
+        return when {
+            a >= 1e9 -> "R$$ESPACO" + numero1(valor / 1e9) + "${ESPACO}bi"
+            a >= 1e6 -> "R$$ESPACO" + numero1(valor / 1e6) + "${ESPACO}mi"
+            a >= 1e3 -> "R$$ESPACO" + numero1(valor / 1e3) + "${ESPACO}mil"
+            else -> moedaSemCentavos(valor)
+        }
+    }
+
     /** Percentual com até 2 casas: `10,5%`. */
     fun percentual(valor: Double): String = numero(valor) + "%"
 

@@ -15,6 +15,9 @@ object Armazenamento {
     /** Última simulação, no mesmo formato do arquivo .investforce.json. */
     val ULTIMA_SIMULACAO = stringPreferencesKey("ultima_simulacao")
 
+    /** Última comparação, no mesmo formato do arquivo .investforce.json. */
+    val ULTIMA_COMPARACAO = stringPreferencesKey("ultima_comparacao")
+
     suspend fun ler(context: Context, chave: Preferences.Key<String>): String? =
         context.applicationContext.dadosInvestForce.data.first()[chave]
 
