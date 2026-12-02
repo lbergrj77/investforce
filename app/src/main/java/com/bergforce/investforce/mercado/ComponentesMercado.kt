@@ -87,7 +87,7 @@ fun CabecalhoAtualizacao(
                 color = Cores.TextoApagado,
             )
             val falha = ultimaTentativa?.takeIf { !it.sucesso && (ultima == null || it.quando > ultima.quando) }
-            if (falha != null && !busca.rodando) {
+            if (falha != null) {
                 Text(falha.mensagem, style = MaterialTheme.typography.bodySmall, color = CorNegativo)
             }
             if (busca.rodando) {

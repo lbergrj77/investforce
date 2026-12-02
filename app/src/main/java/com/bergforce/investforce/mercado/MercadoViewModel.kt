@@ -63,7 +63,9 @@ class MercadoViewModel(app: Application) : AndroidViewModel(app) {
         val naFila = agora.firstOrNull { it.state == WorkInfo.State.ENQUEUED }
         when {
             rodando != null -> EstadoBusca(true, rodando.progress.getString(AtualizacaoWorker.CHAVE_ETAPA) ?: "Começando…")
-            naFila != null -> EstadoBusca(true, "Aguardando conexão com a internet…")
+            naFila != null && naFila.runAttemptCount > 0 ->
+                EstadoBusca(true, "A tentativa ${naFila.runAttemptCount} falhou. Tentando de novo em instantes…")
+            naFila != null -> EstadoBusca(true, "Na fila: começa assim que houver internet…")
             else -> EstadoBusca()
         }
     }.stateIn(viewModelScope, inicio, EstadoBusca())

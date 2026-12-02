@@ -41,11 +41,10 @@ class AtualizacaoWorker(contexto: Context, parametros: WorkerParameters) : Corou
     override suspend fun doWork(): Result {
         val repositorio = RepositorioMercado(applicationContext)
         val forcar = inputData.getBoolean(CHAVE_FORCAR, false)
-        // A tarefa diária pula fins de semana e feriados: se a última atualização já cobre
-        // o fechamento mais recente, não há nada novo para buscar.
-        if (!forcar && repositorio.estaEmDia(LocalDateTime.now(CalendarioB3.FUSO))) return Result.success()
-
         return try {
+            // A tarefa diária pula fins de semana e feriados: se a última atualização já cobre
+            // o fechamento mais recente, não há nada novo para buscar.
+            if (!forcar && repositorio.estaEmDia(LocalDateTime.now(CalendarioB3.FUSO))) return Result.success()
             val r = repositorio.atualizar { etapa -> setProgress(workDataOf(CHAVE_ETAPA to etapa)) }
             val hoje = LocalDate.now(CalendarioB3.FUSO)
             val prefixo = if (CalendarioB3.ehDiaDeRebalanceamento(hoje)) "Dia de rebalanceamento · " else ""
@@ -58,10 +57,14 @@ class AtualizacaoWorker(contexto: Context, parametros: WorkerParameters) : Corou
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (runAttemptCount < MAX_TENTATIVAS - 1) {
+            // Cada tentativa que falha fica registrada, para a tela mostrar o motivo na hora
+            val tentativa = runAttemptCount + 1
+            val causa = "${e.javaClass.simpleName}: ${e.message ?: "sem detalhes"}"
+            if (tentativa < MAX_TENTATIVAS) {
+                runCatching { repositorio.registrarFalha("Tentativa $tentativa de $MAX_TENTATIVAS falhou ($causa). Tentando de novo em instantes.") }
                 Result.retry()
             } else {
-                val msg = "Não foi possível atualizar: ${e.message ?: e.javaClass.simpleName}"
+                val msg = "Não foi possível atualizar depois de $MAX_TENTATIVAS tentativas ($causa)."
                 runCatching { repositorio.registrarFalha(msg) }
                 Result.failure(workDataOf(CHAVE_ERRO to msg))
             }
