@@ -8,7 +8,7 @@ Dica para usar com o Claude Code pelo celular: peça uma fase (ou parte dela) po
 
 ## Fase 0: preparar o GitHub (feita pelo dono, uma vez)
 
-- [ ] Gerar a chave de assinatura e cadastrar os 4 secrets (ver [CELULAR.md](CELULAR.md#chave-de-assinatura)).
+- [x] Gerar a chave de assinatura e cadastrar os 4 secrets (ver [CELULAR.md](CELULAR.md#chave-de-assinatura)).
 - [ ] Em *Settings → Actions → General → Workflow permissions*, marcar **Read and write permissions**, para o workflow conseguir criar Releases.
 
 ## Fase 1: esqueleto que compila
@@ -23,7 +23,7 @@ Dica para usar com o Claude Code pelo celular: peça uma fase (ou parte dela) po
 - [x] `util/Formatos.kt` (moeda, %, parse de números) com testes.
 - [x] Infraestrutura de arquivos: `FileProvider` (cache), helper "compartilhar arquivo" (`ACTION_SEND`), "salvar em…" (`ACTION_CREATE_DOCUMENT`) e "abrir arquivo" (`ACTION_OPEN_DOCUMENT`).
 - [x] Workflow `.github/workflows/android.yml` conforme o CLAUDE.md, publicando a Release com o APK.
-- [ ] Conferir: o APK instala e abre no celular.
+- [x] Conferir: o APK instala e abre no celular.
 
 ## Fase 2: Simulador de Investimentos
 
