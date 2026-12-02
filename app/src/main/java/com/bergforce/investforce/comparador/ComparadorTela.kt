@@ -284,8 +284,8 @@ private fun AbaResultado(vm: ComparadorViewModel) {
             )
             val minRend = minOf(0.0, ord.minOf { it.rendimentoLiquido })
             val maxRend = ord.maxOf { it.rendimentoLiquido }
-            // Exibidos na ordem cadastrada; o "1º, 2º..." mostra a posição pelo valor líquido
-            lista.forEach { r -> ItemRanking(ord.indexOfFirst { it === r }, r, ord, minRend, maxRend) }
+            // Cartões do maior para o menor valor líquido (já descontados IR e custos)
+            ord.forEachIndexed { k, r -> ItemRanking(k, r, ord, minRend, maxRend) }
         }
 
         CartaoSecao("Valor líquido ao longo do tempo") {
