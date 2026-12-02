@@ -15,7 +15,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -304,13 +307,17 @@ fun CartaoKpi(
                 ) { Text("i", fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Cores.TextoApagado) }
             }
         }
-        Text(
+        // O tamanho da fonte diminui sozinho até o valor caber inteiro numa linha
+        BasicText(
             valor,
-            fontFamily = Inter,
-            fontWeight = FontWeight.Bold,
-            fontSize = if (valor.length > 13) 17.sp else 20.sp,
-            color = if (destaque) Cores.Laranja else Cores.Texto,
+            style = TextStyle(
+                fontFamily = Inter,
+                fontWeight = FontWeight.Bold,
+                color = if (destaque) Cores.Laranja else Cores.Texto,
+            ),
             maxLines = 1,
+            softWrap = false,
+            autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = if (destaque) 28.sp else 22.sp, stepSize = 1.sp),
         )
         if (detalhe != null) Text(detalhe, style = MaterialTheme.typography.bodySmall, color = Cores.TextoApagado)
         if (mostrarExplicacao && explicacao != null) {

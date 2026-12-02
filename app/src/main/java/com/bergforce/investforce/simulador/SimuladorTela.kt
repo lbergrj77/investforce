@@ -354,40 +354,39 @@ private fun AbaResultado(vm: SimuladorViewModel) {
         val idadeFim = SimuladorCalculo.idadeNoMes(p, u.m)
         val nEtapas = p.etapas.size
 
+        // Saldo final em destaque, na largura toda
+        CartaoKpi(
+            "Saldo final",
+            Formatos.moedaSemCentavos(k.saldoFinal),
+            "em ${u.data.rotulo()}" + (idadeFim?.let { " · aos $it anos" } ?: "") + (if (p.real) " · valores de hoje" else ""),
+            destaque = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            CartaoKpi(
-                "Saldo final",
-                Formatos.moedaSemCentavos(k.saldoFinal),
-                "em ${u.data.rotulo()}" + (idadeFim?.let { " · aos $it anos" } ?: "") + (if (p.real) " · valores de hoje" else ""),
-                destaque = true,
-                modifier = Modifier.weight(1f),
-            )
             CartaoKpi(
                 "Total investido",
                 Formatos.moedaSemCentavos(k.totalInvestido),
                 "${p.anosTotais * 12} meses" + (if (nEtapas > 1) " em $nEtapas etapas" else ""),
                 modifier = Modifier.weight(1f),
             )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             CartaoKpi(
                 "Juros ganhos",
                 Formatos.moedaSemCentavos(k.jurosGanhos),
                 k.jurosPercentualDoSaldo?.let { Formatos.numero(it) + "% do saldo final" } ?: "—",
                 modifier = Modifier.weight(1f),
             )
-            CartaoKpi(
+        }
+        CartaoKpi(
                 "Rendimento mensal",
                 Formatos.moedaSemCentavos(k.rendimentoMensal),
-                null,
-                modifier = Modifier.weight(1f),
+                "saldo final × ${Formatos.numero(k.taxaMensalPercentual)}% a.m.",
+                modifier = Modifier.fillMaxWidth(),
                 explicacao = "É quanto o saldo final rende em um mês (saldo final × ${Formatos.numero(k.taxaMensalPercentual)}% a.m." +
                     (if (nEtapas > 1) ", taxa da última etapa" else "") +
                     "). Mostra quanto você poderia sacar por mês, só dos rendimentos, sem diminuir o valor acumulado, " +
                     "se parasse de aportar no fim do período." +
                     (k.ganhoRealAnual?.let { "\n\nGanho real: ${Formatos.numero(it)}% a.a. (rentabilidade descontada a inflação)." } ?: ""),
-            )
-        }
+        )
         Text(textoBase(p), style = MaterialTheme.typography.bodySmall, color = Cores.TextoApagado)
 
         CartaoSecao("Evolução") {
