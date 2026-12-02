@@ -24,16 +24,16 @@ data class ComparadorFormulario(
 ) {
     companion object {
         /**
-         * Exemplo inicial do app (pedido do dono, diferente do site): sem Poupança e sem Tesouro.
-         * Taxas próximas do mercado, para editar.
+         * Exemplo inicial do app (pedido do dono, diferente do site): três CDBs e as
+         * LCAs equivalentes com taxas 20% menores (80% do CDI, prefixado 12%, IPCA + 5,6%).
          */
         val EXEMPLO = listOf(
             InvestimentoFormulario("CDB 100% do CDI", TipoInvestimento.CDB, Indexador.CDI, "100", cor = 0),
-            InvestimentoFormulario("LCI 90% do CDI", TipoInvestimento.LCI, Indexador.CDI, "90", cor = 1),
-            InvestimentoFormulario("LCA 92% do CDI", TipoInvestimento.LCI, Indexador.CDI, "92", cor = 2),
-            InvestimentoFormulario("CDB Prefixado 13%", TipoInvestimento.CDB, Indexador.PRE, "13,00", cor = 3),
-            InvestimentoFormulario("CDB IPCA+ 7%", TipoInvestimento.CDB, Indexador.IPCA, "7,00", cor = 4),
-            InvestimentoFormulario("LCA IPCA+ 6%", TipoInvestimento.LCI, Indexador.IPCA, "6,00", cor = 5),
+            InvestimentoFormulario("CDB Prefixado 15%", TipoInvestimento.CDB, Indexador.PRE, "15,00", cor = 1),
+            InvestimentoFormulario("CDB IPCA+ 7%", TipoInvestimento.CDB, Indexador.IPCA, "7,00", cor = 2),
+            InvestimentoFormulario("LCA 80% do CDI", TipoInvestimento.LCI, Indexador.CDI, "80", cor = 3),
+            InvestimentoFormulario("LCA Prefixado 12%", TipoInvestimento.LCI, Indexador.PRE, "12,00", cor = 4),
+            InvestimentoFormulario("LCA IPCA+ 5,6%", TipoInvestimento.LCI, Indexador.IPCA, "5,60", cor = 5),
         )
 
         /** Investimento novo ao tocar em "Adicionar": CDB 110% do CDI, na primeira cor livre. */

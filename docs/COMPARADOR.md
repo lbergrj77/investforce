@@ -51,7 +51,7 @@ Taxa padrão ao trocar de indexador: % do CDI = 100; CDI + taxa = 1,00; Prefixad
 
 **Exemplo inicial** ("Restaurar exemplo"): CDB 100% do CDI · LCI 90% do CDI · Tesouro Selic +0,05 (custo 0,20) · Tesouro IPCA+ 7,50% (custo 0,20) · Poupança.
 
-> **Exemplo inicial do app (pedido do dono em 01/12/2026, diferente do site):** sem Poupança e sem Tesouro Direto. Os 6 investimentos são: CDB 100% do CDI · LCI 90% do CDI · LCA (% do CDI) · CDB prefixado · CDB IPCA+ · LCA IPCA+. As taxas de LCA, CDB prefixado, CDB IPCA+ e LCA IPCA+ serão definidas na fase 3 (valores próximos do mercado, ajustáveis).
+> **Exemplo inicial do app (pedido do dono, diferente do site):** sem Poupança e sem Tesouro Direto. Três CDBs e as LCAs equivalentes com taxas 20% menores: CDB 100% do CDI · CDB Prefixado 15% · CDB IPCA+ 7% · LCA 80% do CDI · LCA Prefixado 12% · LCA IPCA+ 5,6%.
 
 ## Cálculo
 

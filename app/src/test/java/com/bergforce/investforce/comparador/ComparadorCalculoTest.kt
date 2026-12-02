@@ -54,16 +54,18 @@ class ComparadorCalculoTest {
     fun exemploDoAppEmDoisAnos() {
         val p = base.copy(meses = 24)
         val r = ComparadorCalculo.comparar(ComparadorFormulario.EXEMPLO, p)
-        // Ordem pelo valor líquido
+        // Ordem pelo valor líquido (valores do simular() do site com as mesmas entradas)
         assertEquals(
-            listOf("LCA 92% do CDI", "LCI 90% do CDI", "CDB 100% do CDI", "LCA IPCA+ 6%", "CDB Prefixado 13%", "CDB IPCA+ 7%"),
+            listOf("CDB Prefixado 15%", "LCA Prefixado 12%", "CDB 100% do CDI", "LCA IPCA+ 5,6%", "LCA 80% do CDI", "CDB IPCA+ 7%"),
             r.map { it.investimento.nome },
         )
-        assertEquals(39582.810344580095, r[0].liquido, tol)
+        assertEquals(39628.111647871934, r[0].liquido, tol)
+        assertEquals(1125.8928005897967, r[0].ir, tol)
+        assertEquals(39354.57556570878, r[1].liquido, tol)
         assertEquals(39100.52937831009, r[2].liquido, tol)
-        assertEquals(1020.72448107027, r[2].ir, tol)
+        assertEquals(38818.950509631875, r[3].liquido, tol)
+        assertEquals(38792.01068670084, r[4].liquido, tol)
         assertEquals(38579.88962099051, r[5].liquido, tol)
-        assertEquals(0.06, r[3].ganhoReal, 1e-9)
     }
 
     @Test
