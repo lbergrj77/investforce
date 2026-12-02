@@ -259,7 +259,9 @@ private fun Erros(erros: List<String>) {
 
 @Composable
 private fun AbaResultado(vm: ComparadorViewModel) {
+    // ord: do maior para o menor (posições); lista: na ordem cadastrada (como é exibido)
     val ord = vm.resultados
+    val lista = vm.resultadosNaOrdem
     val p = vm.validacao.parametros
     Column(
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -268,7 +270,7 @@ private fun AbaResultado(vm: ComparadorViewModel) {
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
     ) {
-        if (ord == null || p == null) {
+        if (ord == null || lista == null || p == null) {
             Text("Corrija os parâmetros para ver o resultado.", style = MaterialTheme.typography.bodyMedium, color = Cores.TextoApagado)
             Erros(vm.validacao.erros)
             return@Column
@@ -282,7 +284,8 @@ private fun AbaResultado(vm: ComparadorViewModel) {
             )
             val minRend = minOf(0.0, ord.minOf { it.rendimentoLiquido })
             val maxRend = ord.maxOf { it.rendimentoLiquido }
-            ord.forEachIndexed { k, r -> ItemRanking(k, r, ord, minRend, maxRend) }
+            // Exibidos na ordem cadastrada; o "1º, 2º..." mostra a posição pelo valor líquido
+            lista.forEach { r -> ItemRanking(ord.indexOfFirst { it === r }, r, ord, minRend, maxRend) }
         }
 
         CartaoSecao("Valor líquido ao longo do tempo") {
@@ -291,20 +294,20 @@ private fun AbaResultado(vm: ComparadorViewModel) {
                 style = MaterialTheme.typography.bodySmall,
                 color = Cores.TextoApagado,
             )
-            Legenda(ord)
-            GraficoComparador(ord, p.meses, vm.mesSelecionado, { vm.mesSelecionado = it })
+            Legenda(lista)
+            GraficoComparador(lista, p.meses, vm.mesSelecionado, { vm.mesSelecionado = it })
             val sel = vm.mesSelecionado
-            if (sel != null) DetalheMes(ord, sel)
+            if (sel != null) DetalheMes(lista, sel)
             else Text("Toque ou arraste no gráfico para ver cada mês.", style = MaterialTheme.typography.bodySmall, color = Cores.TextoMaisApagado)
         }
 
         CartaoSecao("Comparação detalhada") {
             Text(
-                "Ordenado pelo valor líquido · ${Formatos.moeda(ord[0].investido)} investidos em todos",
+                "Na ordem dos investimentos · ${Formatos.moeda(ord[0].investido)} investidos em todos · em laranja, o de maior valor líquido",
                 style = MaterialTheme.typography.bodySmall,
                 color = Cores.TextoApagado,
             )
-            TabelaDetalhada(ord, p)
+            TabelaDetalhada(lista, ord[0], p)
         }
 
         CartaoTaxaEquivalente(vm, p.meses)
@@ -401,7 +404,7 @@ private fun Legenda(ord: List<ResultadoInvestimento>) {
 private fun DetalheMes(ord: List<ResultadoInvestimento>, m: Int) {
     val titulo = if (m == 0) "Início" else "Mês $m (${ComparadorCalculo.prazoTexto(m)})"
     val linhas = (ord.map { Triple(corDoInvestimento(it.investimento.cor), it.investimento.nome, it.liquidoPorMes[m]) } +
-        Triple(Color(0xFF5E5E5E), "Total investido", ord[0].investidoPorMes[m])).sortedByDescending { it.third }
+        Triple(Color(0xFF5E5E5E), "Total investido", ord[0].investidoPorMes[m]))
     Column(
         verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier
@@ -424,7 +427,7 @@ private fun DetalheMes(ord: List<ResultadoInvestimento>, m: Int) {
 private class ColunaTabela(val titulo: String, val largura: Dp, val valor: (ResultadoInvestimento) -> String)
 
 @Composable
-private fun TabelaDetalhada(ord: List<ResultadoInvestimento>, p: ParametrosComparacao) {
+private fun TabelaDetalhada(ord: List<ResultadoInvestimento>, melhor: ResultadoInvestimento, p: ParametrosComparacao) {
     val pct = { v: Double -> Formatos.numero2(v * 100) + "%" }
     val colunas = buildList {
         add(ColunaTabela("Investimento", 150.dp) { it.investimento.nome.ifBlank { it.investimento.tipo.nome } })
@@ -454,7 +457,7 @@ private fun TabelaDetalhada(ord: List<ResultadoInvestimento>, p: ParametrosCompa
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .background(if (k == 0) Cores.Laranja.copy(alpha = 0.08f) else Color.Transparent)
+                    .background(if (r === melhor) Cores.Laranja.copy(alpha = 0.08f) else Color.Transparent)
                     .padding(vertical = 10.dp),
             ) {
                 colunas.forEachIndexed { i, c ->
@@ -468,7 +471,7 @@ private fun TabelaDetalhada(ord: List<ResultadoInvestimento>, p: ParametrosCompa
                             fontFamily = Inter,
                             fontSize = 12.sp,
                             fontWeight = if (c.titulo == "Valor líquido" || i == 0) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (c.titulo == "Valor líquido" && k == 0) Cores.Laranja else if (i == 0 || c.titulo == "Valor líquido") Cores.Texto else Cores.TextoApagado,
+                            color = if (c.titulo == "Valor líquido" && r === melhor) Cores.Laranja else if (i == 0 || c.titulo == "Valor líquido") Cores.Texto else Cores.TextoApagado,
                         )
                     }
                 }

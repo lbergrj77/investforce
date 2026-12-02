@@ -41,9 +41,13 @@ class ComparadorViewModel(app: Application) : AndroidViewModel(app) {
 
     val validacao by derivedStateOf { ValidadorComparador.validar(formulario) }
 
-    val resultados by derivedStateOf {
-        validacao.parametros?.let { ComparadorCalculo.comparar(formulario.investimentos, it) }
+    /** Resultados na ordem em que os investimentos foram cadastrados (a ordem exibida). */
+    val resultadosNaOrdem by derivedStateOf {
+        validacao.parametros?.let { p -> formulario.investimentos.map { ComparadorCalculo.simular(it, p) } }
     }
+
+    /** Os mesmos resultados do maior para o menor valor líquido (define a posição no ranking). */
+    val resultados by derivedStateOf { resultadosNaOrdem?.sortedByDescending { it.liquido } }
 
     private var busca: Job? = null
 
