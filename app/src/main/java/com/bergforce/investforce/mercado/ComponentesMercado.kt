@@ -95,7 +95,8 @@ fun CabecalhoAtualizacao(
                     CircularProgressIndicator(color = Cores.Laranja, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
                     Text(busca.etapa ?: "Atualizando…", style = MaterialTheme.typography.bodySmall, color = Cores.Texto)
                 }
-            } else {
+            }
+            if (!busca.executando) {
                 Button(
                     onClick = {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !Notificacoes.podeNotificar(contexto)) {

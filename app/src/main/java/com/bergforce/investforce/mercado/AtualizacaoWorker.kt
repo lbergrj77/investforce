@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -16,6 +17,7 @@ import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
+import androidx.work.ForegroundInfo
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
@@ -29,6 +31,8 @@ import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -45,7 +49,11 @@ class AtualizacaoWorker(contexto: Context, parametros: WorkerParameters) : Corou
             // A tarefa diária pula fins de semana e feriados: se a última atualização já cobre
             // o fechamento mais recente, não há nada novo para buscar.
             if (!forcar && repositorio.estaEmDia(LocalDateTime.now(CalendarioB3.FUSO))) return Result.success()
-            val r = repositorio.atualizar { etapa -> setProgress(workDataOf(CHAVE_ETAPA to etapa)) }
+            primeiroPlano("Começando a busca…")
+            val r = repositorio.atualizar { etapa ->
+                setProgress(workDataOf(CHAVE_ETAPA to etapa))
+                primeiroPlano(etapa)
+            }
             val hoje = LocalDate.now(CalendarioB3.FUSO)
             val prefixo = if (CalendarioB3.ehDiaDeRebalanceamento(hoje)) "Dia de rebalanceamento · " else ""
             Notificacoes.mostrar(
@@ -55,6 +63,13 @@ class AtualizacaoWorker(contexto: Context, parametros: WorkerParameters) : Corou
             )
             Result.success()
         } catch (e: CancellationException) {
+            // O Android parou a tarefa (tempo, bateria, rede...). Ela volta sozinha; registramos o motivo.
+            val motivo = motivoParada(stopReason)
+            withContext(NonCancellable) {
+                runCatching {
+                    repositorio.registrarFalha("A tentativa ${runAttemptCount + 1} foi interrompida pelo Android ($motivo). Ela recomeça sozinha.")
+                }
+            }
             throw e
         } catch (e: Exception) {
             // Cada tentativa que falha fica registrada, para a tela mostrar o motivo na hora
@@ -71,12 +86,50 @@ class AtualizacaoWorker(contexto: Context, parametros: WorkerParameters) : Corou
         }
     }
 
+    private var ultimoAviso = 0L
+
+    /**
+     * Mantém a busca em primeiro plano, com uma notificação de andamento, para o Android não
+     * interrompê-la no meio. Se o sistema não deixar (ex.: tarefa diária com o app fechado em
+     * alguns aparelhos), a busca segue normal em segundo plano.
+     */
+    private suspend fun primeiroPlano(texto: String) {
+        val agora = System.currentTimeMillis()
+        if (agora - ultimoAviso < 2_000) return
+        ultimoAviso = agora
+        try {
+            setForeground(Notificacoes.andamento(applicationContext, texto))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Sem primeiro plano: continua assim mesmo
+        }
+    }
+
     companion object {
         const val CHAVE_FORCAR = "forcar"
         const val CHAVE_ETAPA = "etapa"
         const val CHAVE_ERRO = "erro"
         const val MAX_TENTATIVAS = 4
     }
+}
+
+/** Motivo da parada informado pelo Android (códigos do JobScheduler). */
+fun motivoParada(codigo: Int): String = when (codigo) {
+    1 -> "cancelada"
+    2 -> "o sistema precisou dos recursos"
+    3 -> "passou do tempo máximo"
+    4 -> "mudança no estado do aparelho"
+    5, 6 -> "bateria"
+    7 -> "internet caiu"
+    8 -> "aparelho em repouso"
+    10 -> "cota de tarefas do sistema"
+    11 -> "restrição de segundo plano"
+    12 -> "economia de bateria"
+    13 -> "parada pelo usuário"
+    14 -> "manutenção do sistema"
+    -128 -> "tempo limite do primeiro plano"
+    else -> "código $codigo"
 }
 
 /** Agenda a tarefa diária e a atualização manual. */
@@ -99,14 +152,17 @@ object AgendadorMercado {
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(DIARIA, ExistingPeriodicWorkPolicy.KEEP, pedido)
     }
 
-    /** "Atualizar agora": roda assim que houver rede, mesmo que os dados já estejam em dia. */
+    /**
+     * "Atualizar agora": roda assim que houver rede, mesmo que os dados já estejam em dia.
+     * REPLACE: um novo toque recomeça na hora uma busca que estava esperando nova tentativa.
+     */
     fun atualizarAgora(context: Context) {
         val pedido = OneTimeWorkRequestBuilder<AtualizacaoWorker>()
             .setInputData(workDataOf(AtualizacaoWorker.CHAVE_FORCAR to true))
             .setConstraints(comRede)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
             .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(AGORA, ExistingWorkPolicy.KEEP, pedido)
+        WorkManager.getInstance(context).enqueueUniqueWork(AGORA, ExistingWorkPolicy.REPLACE, pedido)
     }
 }
 
@@ -114,14 +170,40 @@ object AgendadorMercado {
 object Notificacoes {
 
     private const val CANAL = "atualizacoes-mercado"
+    private const val CANAL_ANDAMENTO = "andamento-mercado"
     private const val ID = 1001
+    private const val ID_ANDAMENTO = 1002
 
     fun criarCanal(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val canal = NotificationChannel(CANAL, "Atualizações das ações", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "Resumo diário das Ações baratas e do Radar de dividendos"
             }
-            context.getSystemService(NotificationManager::class.java).createNotificationChannel(canal)
+            val andamento = NotificationChannel(CANAL_ANDAMENTO, "Busca das ações em andamento", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "Aparece enquanto o app busca os dados no Fundamentus"
+            }
+            val gerenciador = context.getSystemService(NotificationManager::class.java)
+            gerenciador.createNotificationChannel(canal)
+            gerenciador.createNotificationChannel(andamento)
+        }
+    }
+
+    /** Notificação discreta enquanto a busca roda em primeiro plano. */
+    fun andamento(context: Context, texto: String): ForegroundInfo {
+        criarCanal(context)
+        val n = NotificationCompat.Builder(context, CANAL_ANDAMENTO)
+            .setSmallIcon(R.drawable.ic_notificacao)
+            .setContentTitle("Atualizando ações e dividendos")
+            .setContentText(texto)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setProgress(0, 0, true)
+            .setSilent(true)
+            .build()
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ForegroundInfo(ID_ANDAMENTO, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        } else {
+            ForegroundInfo(ID_ANDAMENTO, n)
         }
     }
 

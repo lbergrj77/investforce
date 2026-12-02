@@ -27,7 +27,13 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 /** Situação da busca em segundo plano. */
-data class EstadoBusca(val rodando: Boolean = false, val etapa: String? = null)
+data class EstadoBusca(
+    /** Rodando ou esperando para rodar. */
+    val rodando: Boolean = false,
+    val etapa: String? = null,
+    /** Rodando neste momento (sem botão). Esperando nova tentativa, o botão recomeça na hora. */
+    val executando: Boolean = false,
+)
 
 /**
  * Estado das telas Ações baratas e Radar de dividendos. Os dados vêm do banco do aparelho,
@@ -62,9 +68,9 @@ class MercadoViewModel(app: Application) : AndroidViewModel(app) {
         // A manual na fila (esperando rede ou nova tentativa) também conta como "atualizando"
         val naFila = agora.firstOrNull { it.state == WorkInfo.State.ENQUEUED }
         when {
-            rodando != null -> EstadoBusca(true, rodando.progress.getString(AtualizacaoWorker.CHAVE_ETAPA) ?: "Começando…")
+            rodando != null -> EstadoBusca(true, rodando.progress.getString(AtualizacaoWorker.CHAVE_ETAPA) ?: "Começando…", executando = true)
             naFila != null && naFila.runAttemptCount > 0 ->
-                EstadoBusca(true, "A tentativa ${naFila.runAttemptCount} falhou. Tentando de novo em instantes…")
+                EstadoBusca(true, "A tentativa ${naFila.runAttemptCount} não terminou. Nova tentativa em instantes, ou toque em \"Atualizar agora\" para recomeçar já.")
             naFila != null -> EstadoBusca(true, "Na fila: começa assim que houver internet…")
             else -> EstadoBusca()
         }
