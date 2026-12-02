@@ -408,6 +408,8 @@ private fun AbaResultado(vm: SimuladorViewModel) {
 
         CartaoMetas(vm, r)
 
+        BotoesExportacao(r, vm.metasAtingidas, vm.modoGrafico)
+
         Text(
             "Simulação educativa, não é recomendação de investimento. A rentabilidade anual é convertida na taxa mensal " +
                 "equivalente, (1 + a)^(1/12) − 1, e considerada constante. Não considera Imposto de Renda, IOF, taxas de " +
@@ -575,6 +577,9 @@ private fun AbaTabela(vm: SimuladorViewModel) {
             )
             Spacer(Modifier.weight(1f))
             Text(textoBase(p).substringBefore(" ("), style = MaterialTheme.typography.bodySmall, color = Cores.TextoApagado)
+        }
+        Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
+            BotoesExportacao(r, vm.metasAtingidas, vm.modoGrafico)
         }
         Box(
             Modifier

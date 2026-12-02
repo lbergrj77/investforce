@@ -36,10 +36,10 @@ Especificação: [SIMULADOR.md](SIMULADOR.md).
 - [x] Gráfico em Canvas: Saldo × Total investido, ou Rendimento mensal; divisões de etapas; linhas de metas com marcador e rótulo; toque mostra o detalhe do mês.
 - [x] Tabela anual e mensal, com rolagem horizontal e o mês da meta destacado.
 - [x] Cartão "Metas" com quando cada meta é atingida.
-- [ ] **Exportar resultados** (mesmo conteúdo do site, ver "Exportação" na spec):
-  - [ ] CSV (padrão BR: `;`, vírgula decimal, BOM UTF-8).
-  - [ ] Excel `.xlsx` com 2 abas ("Parâmetros" e "Mês a mês", moeda formatada, 1ª linha congelada).
-  - [ ] PDF A4: cabeçalho, parâmetros, gráfico, resumo anual, mês a mês, rodapé com aviso e numeração.
+- [x] **Exportar resultados** (mesmo conteúdo do site, ver "Exportação" na spec):
+  - [x] CSV (padrão BR: `;`, vírgula decimal, BOM UTF-8).
+  - [x] Excel `.xlsx` com 2 abas ("Parâmetros" e "Mês a mês", moeda formatada, 1ª linha congelada).
+  - [x] PDF A4: cabeçalho, parâmetros, gráfico, resumo anual, mês a mês, rodapé com aviso e numeração.
 - [ ] **Parâmetros:** exportar/importar `.investforce.json`, copiar/compartilhar/colar link do site ([PARAMETROS.md](PARAMETROS.md)).
 - [ ] Guardar a última simulação (DataStore) e botão "Limpar".
 
