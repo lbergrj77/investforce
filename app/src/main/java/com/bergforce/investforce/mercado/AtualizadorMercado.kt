@@ -5,6 +5,7 @@ import com.bergforce.investforce.acoesbaratas.Alerta
 import com.bergforce.investforce.acoesbaratas.Candidata
 import com.bergforce.investforce.acoesbaratas.Pontuada
 import com.bergforce.investforce.radar.AvaliadaRadar
+import com.bergforce.investforce.radar.RadarPontuada
 import com.bergforce.investforce.radar.RadarCalculo
 import java.time.LocalDate
 
@@ -26,7 +27,8 @@ data class ResultadoAtualizacao(
     val acoes: List<AcaoFinal>,
     val entraram: List<String>,
     val sairam: List<String>,
-    val radar: List<AvaliadaRadar>,
+    /** Radar já com a nota, da maior para a menor. */
+    val radar: List<RadarPontuada>,
     val ebits: List<EbitTrimestre>,
     val requisicoes: Int,
 ) {
@@ -81,7 +83,7 @@ class AtualizadorMercado(
         for ((i, l) in universoRadar.withIndex()) {
             progresso("Radar de dividendos: analisando ${l.ticker} (${i + 1}/${universoRadar.size})")
             val d = detalhes(l.ticker) ?: continue
-            if (RadarCalculo.filtroDetalhes(d) != null) continue
+            if (RadarCalculo.filtroDetalhes(d, l) != null) continue
             requisicoes++
             val proventos = fonte.proventos(l.ticker)
             RadarCalculo.avaliar(l, d, proventos, hoje)?.let { radar += it }
@@ -113,7 +115,7 @@ class AtualizadorMercado(
             val e = d.ebit3m ?: return@mapNotNull null
             EbitTrimestre(d.ticker, data, e)
         }
-        return ResultadoAtualizacao(finais, entraram, sairam, radar.sortedByDescending { it.dyRecorrente }, ebits, requisicoes)
+        return ResultadoAtualizacao(finais, entraram, sairam, RadarCalculo.pontuar(radar), ebits, requisicoes)
     }
 
     /** Mediana da variação em 12 meses das empresas mais líquidas do mesmo setor (até 8). */

@@ -48,11 +48,49 @@ data class AvaliadaRadar(
     val proximaDataCom: LocalDate?,
     val proximoValor: Double?,
     val proximoPagamento: LocalDate?,
+    val subsetor: String = "",
+    /** Payout em %: mediana do dividendo de 5 anos ÷ LPA. null sem lucro por ação positivo. */
+    val payout: Double? = null,
+    /** Crescimento anual do dividendo em %: média dos 2 anos mais recentes contra a dos anos 4 e 5. */
+    val crescimentoDividendo: Double? = null,
+    /** Constância: desvio-padrão ÷ média dos dividendos dos últimos 5 anos (0 = igual todo ano). */
+    val variacaoDividendo: Double = 0.0,
+    /** Lucro do trimestre × 4 abaixo do lucro de 12 meses. */
+    val lucroCaindo: Boolean = false,
+    val perene: Boolean = false,
 ) {
     /** Margem de segurança: preço justo ÷ cotação − 1, em %. */
     val margemBazin: Double get() = (precoBazin / cotacao - 1) * 100
     val margemGraham: Double? get() = precoGraham?.let { (it / cotacao - 1) * 100 }
+
+    /** Alertas (não eliminam): payout alto e possível armadilha de dividendos. */
+    val alertas: List<String>
+        get() = buildList {
+            if (payout != null && payout > RadarCalculo.PAYOUT_ALERTA) {
+                add("Payout alto: paga ${payout.toInt()}% do lucro por ação; o dividendo pode não se manter.")
+            }
+            if ((variacao12m ?: 0.0) <= RadarCalculo.QUEDA_RECUPERACAO && lucroCaindo) {
+                add("Possível armadilha de dividendos: o preço caiu ${(-(variacao12m ?: 0.0)).toInt()}% em 12 meses e o lucro do trimestre está abaixo da média dos últimos 12 meses. O DY alto pode vir da queda.")
+            }
+        }
 }
+
+/** Notas parciais de 0 a 100 do Radar e a nota final ponderada. */
+data class NotasRadar(
+    val dy: Double,
+    val constancia: Double,
+    val crescimento: Double,
+    val payout: Double,
+    val roe: Double,
+    val divida: Double,
+) {
+    val final: Double
+        get() = dy * RadarCalculo.PESO_DY + constancia * RadarCalculo.PESO_CONSTANCIA +
+            crescimento * RadarCalculo.PESO_CRESCIMENTO + payout * RadarCalculo.PESO_PAYOUT +
+            roe * RadarCalculo.PESO_ROE + divida * RadarCalculo.PESO_DIVIDA
+}
+
+data class RadarPontuada(val avaliada: AvaliadaRadar, val notas: NotasRadar)
 
 /**
  * Radar de dividendos. Kotlin puro, sem `android.*`.
@@ -76,21 +114,103 @@ object RadarCalculo {
      */
     const val FATOR_EXTRAORDINARIO = 2.0
 
+    const val LIQUIDEZ_CORRENTE_MINIMA = 1.0
+    const val PAYOUT_ALERTA = 90.0
+
+    const val PESO_DY = 0.30
+    const val PESO_CONSTANCIA = 0.20
+    const val PESO_CRESCIMENTO = 0.15
+    const val PESO_PAYOUT = 0.15
+    const val PESO_ROE = 0.10
+    const val PESO_DIVIDA = 0.10
+
     /** Filtros que só precisam da tabela da bolsa toda. */
     fun filtroTabela(l: LinhaResultado): String? = when {
         (l.liquidez ?: 0.0) < LIQUIDEZ_MINIMA -> "liquidez abaixo de R$ 10 milhões por dia"
         (l.roe ?: 0.0) < ROE_MINIMO -> "ROE abaixo de 12%"
         (l.cotacao ?: 0.0) <= 0 -> "sem cotação"
+        l.crescimentoReceita5a != null && l.crescimentoReceita5a <= 0 -> "receita não cresceu em 5 anos"
         else -> null
     }
 
-    /** Exclusão por setor e dívida (bancos e seguradoras não têm dívida líquida/EBITDA). */
-    fun filtroDetalhes(d: Detalhes): String? {
+    /**
+     * Exclusão por setor, lucro, dívida e liquidez corrente. Bancos e seguradoras não têm
+     * dívida líquida/EBITDA nem liquidez corrente: esses dois filtros não se aplicam a eles.
+     */
+    fun filtroDetalhes(d: Detalhes, l: LinhaResultado? = null): String? {
         Setores.excluidaRadar(d.setor, d.subsetor)?.let { return "setor excluído ($it)" }
+        val l3 = d.lucro3m
+        val l12 = d.lucro12m
+        if (l3 == null || l3 <= 0 || l12 == null || l12 <= 0) return "lucro não positivo no trimestre ou em 12 meses"
+        val financeiro = Setores.ehFinanceiro(d.setor, d.subsetor)
+        if (!financeiro) {
+            val lc = l?.liquidezCorrente
+            if (lc != null && lc <= LIQUIDEZ_CORRENTE_MINIMA) return "liquidez corrente até 1"
+        }
         val e = Indicadores.endividamento(d)
-        if (e.razao == null && !e.caixaLiquido && Setores.ehFinanceiro(d.setor, d.subsetor)) return null
+        if (e.razao == null && !e.caixaLiquido && financeiro) return null
         if (!e.passa(DIVIDA_MAXIMA)) return "dívida líquida/EBITDA acima de 2"
         return null
+    }
+
+    /** Crescimento anual do dividendo, em %: média dos anos 1–2 contra a dos anos 4–5 (3 anos de distância). */
+    fun crescimentoDividendo(porAno: List<Double>): Double? {
+        if (porAno.size < 5) return null
+        val recente = (porAno[0] + porAno[1]) / 2
+        val antigo = (porAno[3] + porAno[4]) / 2
+        if (antigo <= 0 || recente <= 0) return null
+        return (Math.pow(recente / antigo, 1.0 / 3) - 1) * 100
+    }
+
+    /** Coeficiente de variação dos 5 anos mais recentes (desvio-padrão ÷ média). */
+    fun variacaoDividendo(porAno: List<Double>): Double {
+        val v = porAno.take(5)
+        val media = v.average()
+        if (v.isEmpty() || media <= 0) return Double.POSITIVE_INFINITY
+        val variancia = v.sumOf { (it - media) * (it - media) } / v.size
+        return sqrt(variancia) / media
+    }
+
+    fun payout(medianaDividendo: Double, lpa: Double?): Double? =
+        if (lpa != null && lpa > 0) medianaDividendo / lpa * 100 else null
+
+    /**
+     * Nota de 0 a 100 por percentil entre as ações com fundamentos ok: DY recorrente 30%,
+     * constância 20%, crescimento do dividendo 15%, payout 15% (menor é melhor), ROE 10% e
+     * endividamento 10% (caixa líquido = nota cheia; bancos e seguradoras = 50, neutro).
+     * Devolve da maior para a menor nota.
+     */
+    fun pontuar(lista: List<AvaliadaRadar>): List<RadarPontuada> {
+        if (lista.isEmpty()) return emptyList()
+        val pDy = Indicadores.percentis(lista.map { it.dyRecorrente }, maiorMelhor = true)
+        val pConst = Indicadores.percentis(lista.map { it.variacaoDividendo }, maiorMelhor = false)
+        val pCresc = Indicadores.percentis(lista.map { it.crescimentoDividendo ?: Double.NEGATIVE_INFINITY }, maiorMelhor = true)
+        val pPayout = Indicadores.percentis(lista.map { it.payout ?: Double.POSITIVE_INFINITY }, maiorMelhor = false)
+        val pRoe = Indicadores.percentis(lista.map { it.roe }, maiorMelhor = true)
+        val pDiv = Indicadores.percentis(
+            lista.map { if (it.caixaLiquido) -1.0 else it.dividaEbitda ?: 0.0 },
+            maiorMelhor = false,
+        ).mapIndexed { i, p ->
+            val a = lista[i]
+            when {
+                a.caixaLiquido -> 1.0
+                a.dividaEbitda == null -> 0.5
+                else -> p
+            }
+        }
+        return lista.mapIndexed { i, a ->
+            RadarPontuada(
+                a,
+                NotasRadar(
+                    dy = pDy[i] * 100,
+                    constancia = pConst[i] * 100,
+                    crescimento = pCresc[i] * 100,
+                    payout = pPayout[i] * 100,
+                    roe = pRoe[i] * 100,
+                    divida = pDiv[i] * 100,
+                ),
+            )
+        }.sortedWith(compareByDescending<RadarPontuada> { it.notas.final }.thenByDescending { it.avaliada.dyRecorrente })
     }
 
     /** Início (exclusivo) e fim (inclusivo) da janela k de 12 meses: (hoje − k−1 anos, hoje − k anos]. */
@@ -167,6 +287,12 @@ object RadarCalculo {
             proximaDataCom = futuro?.dataCom?.takeIf { it.isAfter(hoje) },
             proximoValor = futuro?.valorPorAcao,
             proximoPagamento = futuro?.dataPagamento,
+            subsetor = d.subsetor,
+            payout = payout(h.medianaCincoAnos, d.lpa),
+            crescimentoDividendo = crescimentoDividendo(h.porAno),
+            variacaoDividendo = variacaoDividendo(h.porAno),
+            lucroCaindo = (d.lucro3m ?: 0.0) * 4 < (d.lucro12m ?: 0.0),
+            perene = Setores.ehPerene(d.setor, d.subsetor),
         )
     }
 

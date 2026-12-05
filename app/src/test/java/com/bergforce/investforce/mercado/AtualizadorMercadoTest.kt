@@ -66,7 +66,7 @@ class AtualizadorMercadoTest {
         assertEquals(1, r.alertas)
         assertEquals(TipoAlerta.NENHUM, r.acoes[1].alerta.tipo)
         // Radar: só AAAA3 tem liquidez ≥ R$ 10 mi e proventos
-        assertEquals(listOf("AAAA3"), r.radar.map { it.ticker })
+        assertEquals(listOf("AAAA3"), r.radar.map { it.avaliada.ticker })
         // EBIT dos trimestres guardado para o ano que vem
         assertTrue(r.ebits.any { it.ticker == "AAAA3" && it.ebit == 20.0 && it.dataBalanco == LocalDate.of(2026, 9, 30) })
     }

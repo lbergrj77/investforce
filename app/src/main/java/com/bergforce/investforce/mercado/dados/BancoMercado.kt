@@ -89,10 +89,29 @@ data class RadarEntity(
     val proximaDataCom: String?,
     val proximoValor: Double?,
     val proximoPagamento: String?,
+    val subsetor: String,
+    /** Setor perene (energia, saneamento, bancos, seguros, telecom). */
+    val perene: Boolean,
+    /** Payout em %; null sem LPA positivo. */
+    val payout: Double?,
+    /** Crescimento anual do dividendo em %; null sem base de comparação. */
+    val crescimentoDividendo: Double?,
+    /** Desvio-padrão ÷ média dos dividendos de 5 anos. */
+    val variacaoDividendo: Double,
+    /** Motivos dos alertas, um por linha; vazio = sem alerta. */
+    val alertas: String,
+    val nota: Double,
+    val notaDy: Double,
+    val notaConstancia: Double,
+    val notaCrescimento: Double,
+    val notaPayout: Double,
+    val notaRoe: Double,
+    val notaDivida: Double,
 )
 
 val RadarEntity.margemBazin: Double get() = (precoBazin / cotacao - 1) * 100
 val RadarEntity.margemGraham: Double? get() = precoGraham?.let { (it / cotacao - 1) * 100 }
+val RadarEntity.listaAlertas: List<String> get() = alertas.split('\n').filter { it.isNotBlank() }
 val RadarEntity.listaProventosPorAno: List<Double> get() = proventosPorAno.split(';').mapNotNull { it.toDoubleOrNull() }
 
 /** EBIT de cada trimestre já visto, para comparar com o mesmo trimestre do ano seguinte. */
@@ -122,7 +141,7 @@ interface MercadoDao {
     @Query("SELECT * FROM acao_barata WHERE atualizacaoId = :id ORDER BY posicao")
     suspend fun acoesAgora(id: Long): List<AcaoBarataEntity>
 
-    @Query("SELECT * FROM radar WHERE atualizacaoId = :id ORDER BY dyRecorrente DESC")
+    @Query("SELECT * FROM radar WHERE atualizacaoId = :id ORDER BY nota DESC, dyRecorrente DESC")
     fun radar(id: Long): Flow<List<RadarEntity>>
 
     @Query("SELECT * FROM ebit_trimestre")
@@ -160,7 +179,8 @@ const val ATUALIZACOES_GUARDADAS = 10
 
 @Database(
     entities = [AtualizacaoEntity::class, AcaoBarataEntity::class, RadarEntity::class, EbitTrimestreEntity::class],
-    version = 1,
+    // v2: nota do Radar, payout, crescimento e constância dos dividendos, alertas e setor perene
+    version = 2,
     exportSchema = false,
 )
 abstract class BancoMercado : RoomDatabase() {

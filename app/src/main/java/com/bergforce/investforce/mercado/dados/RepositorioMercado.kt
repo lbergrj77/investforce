@@ -79,7 +79,9 @@ class RepositorioMercado(
                     motivoAlerta = a.alerta.motivo,
                 )
             })
-            dao.inserirRadar(r.radar.map { a ->
+            dao.inserirRadar(r.radar.map { rp ->
+                val a = rp.avaliada
+                val n = rp.notas
                 RadarEntity(
                     atualizacaoId = id,
                     ticker = a.ticker,
@@ -102,6 +104,19 @@ class RepositorioMercado(
                     proximaDataCom = a.proximaDataCom?.toString(),
                     proximoValor = a.proximoValor,
                     proximoPagamento = a.proximoPagamento?.toString(),
+                    subsetor = a.subsetor,
+                    perene = a.perene,
+                    payout = a.payout,
+                    crescimentoDividendo = a.crescimentoDividendo,
+                    variacaoDividendo = a.variacaoDividendo.takeIf { it.isFinite() } ?: 9.99,
+                    alertas = a.alertas.joinToString("\n"),
+                    nota = n.final,
+                    notaDy = n.dy,
+                    notaConstancia = n.constancia,
+                    notaCrescimento = n.crescimento,
+                    notaPayout = n.payout,
+                    notaRoe = n.roe,
+                    notaDivida = n.divida,
                 )
             })
             dao.inserirEbits(r.ebits.map { EbitTrimestreEntity(it.ticker, it.dataBalanco.toString(), it.ebit) })

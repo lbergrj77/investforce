@@ -230,6 +230,8 @@ class AcoesBaratasCalculoTest {
             liquidez: Double = 5_000_000.0,
             roe: Double = 15.0,
             dy: Double = 6.0,
+            liquidezCorrente: Double? = null,
+            crescimentoReceita: Double? = null,
         ) = LinhaResultado(
             ticker = ticker,
             cotacao = cotacao,
@@ -243,6 +245,8 @@ class AcoesBaratasCalculoTest {
             roe = roe,
             liquidez = liquidez,
             patrimonioLiquido = 1e9,
+            liquidezCorrente = liquidezCorrente,
+            crescimentoReceita5a = crescimentoReceita,
         )
 
         fun detalhes(

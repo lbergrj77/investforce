@@ -19,6 +19,10 @@ data class LinhaResultado(
     /** Volume médio diário negociado nos últimos 2 meses, em R$. */
     val liquidez: Double?,
     val patrimonioLiquido: Double?,
+    /** Liquidez corrente (ativo circulante ÷ passivo circulante). */
+    val liquidezCorrente: Double? = null,
+    /** Crescimento da receita em 5 anos, em %. */
+    val crescimentoReceita5a: Double? = null,
 ) {
     /** Empresa = 4 primeiras letras do ticker (PETR3 e PETR4 são a mesma empresa). */
     val empresaRaiz: String get() = ticker.take(4)
@@ -147,6 +151,8 @@ object LeitorFundamentus {
         val iRoe = col("roe")
         val iLiq = col("liq2meses")
         val iPl2 = col("patrimliq")
+        val iLiqCorr = col("liqcorr")
+        val iCresc = col("crescrec5a")
         return todas.asSequence()
             .filter { l -> l.size == nomes.size && l.none { it.cabecalho } }
             .mapNotNull { l ->
@@ -165,6 +171,8 @@ object LeitorFundamentus {
                     roe = v(iRoe),
                     liquidez = v(iLiq),
                     patrimonioLiquido = v(iPl2),
+                    liquidezCorrente = v(iLiqCorr),
+                    crescimentoReceita5a = v(iCresc),
                 )
             }
             .toList()

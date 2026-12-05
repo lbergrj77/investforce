@@ -6,6 +6,9 @@ import com.bergforce.investforce.mercado.Provento
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
+import com.bergforce.investforce.mercado.Setores
 import org.junit.Test
 import java.time.LocalDate
 
@@ -117,5 +120,83 @@ class RadarCalculoTest {
         assertEquals(Categoria.DIVIDENDOS_RECUPERACAO, RadarCalculo.categoria(base.copy(variacao12m = -20.0), 6.0))
         assertNull(RadarCalculo.categoria(base, 10.01)) // DY 10% abaixo do piso, sem queda
         assertEquals(Categoria.RECUPERACAO, RadarCalculo.categoria(base.copy(variacao12m = -35.0), 12.0))
+    }
+
+    // ---------------------------------------------------------------- critérios novos
+
+    @Test
+    fun filtrosNovos() {
+        assertEquals("receita não cresceu em 5 anos", RadarCalculo.filtroTabela(linha("AAAA3", liquidez = 2e7, crescimentoReceita = -1.0)))
+        assertNull(RadarCalculo.filtroTabela(linha("AAAA3", liquidez = 2e7, crescimentoReceita = 3.0)))
+        assertEquals("lucro não positivo no trimestre ou em 12 meses", RadarCalculo.filtroDetalhes(detalhes(lucro3m = -1.0)))
+        assertEquals("liquidez corrente até 1", RadarCalculo.filtroDetalhes(detalhes(), linha("AAAA3", liquidezCorrente = 0.9)))
+        assertNull(RadarCalculo.filtroDetalhes(detalhes(), linha("AAAA3", liquidezCorrente = 1.2)))
+        // Bancos não têm liquidez corrente: o filtro não se aplica
+        assertNull(
+            RadarCalculo.filtroDetalhes(
+                detalhes(setor = "Intermediários Financeiros", subsetor = "Bancos", dividaLiquida = null),
+                linha("BBAS3", liquidezCorrente = 0.0),
+            )
+        )
+    }
+
+    @Test
+    fun crescimentoConstanciaEPayout() {
+        // anos 1–2 = 1,331; anos 4–5 = 1,0 → (1,331)^(1/3) − 1 = 10% ao ano
+        val porAno = listOf(1.331, 1.331, 1.2, 1.0, 1.0)
+        assertEquals(10.0, RadarCalculo.crescimentoDividendo(porAno)!!, 1e-9)
+        assertNull(RadarCalculo.crescimentoDividendo(listOf(1.0, 1.0, 1.0, 0.0, 0.0)))
+        assertEquals(0.0, RadarCalculo.variacaoDividendo(listOf(2.0, 2.0, 2.0, 2.0, 2.0)), 1e-12)
+        // média 2, desvio-padrão √0,8 ≈ 0,894 → 0,447
+        assertEquals(0.4472, RadarCalculo.variacaoDividendo(listOf(1.0, 3.0, 1.0, 3.0, 2.0)), 1e-3)
+        assertEquals(50.0, RadarCalculo.payout(1.0, 2.0)!!, 1e-12)
+        assertNull(RadarCalculo.payout(1.0, -0.5))
+    }
+
+    @Test
+    fun notaDoRadar() {
+        val base = RadarCalculo.avaliar(linha("AAAA3", cotacao = 10.0), detalhes(), dezAnos, hoje)!!
+        val a = base.copy(ticker = "AAAA3", dyRecorrente = 12.0, variacaoDividendo = 0.0, crescimentoDividendo = 10.0, payout = 40.0, roe = 30.0, caixaLiquido = true)
+        val b = base.copy(ticker = "BBBB3", dyRecorrente = 8.0, variacaoDividendo = 0.2, crescimentoDividendo = 5.0, payout = 60.0, roe = 20.0, dividaEbitda = 1.0, caixaLiquido = false)
+        val c = base.copy(ticker = "CCCC3", dyRecorrente = 6.0, variacaoDividendo = 0.4, crescimentoDividendo = null, payout = 95.0, roe = 15.0, dividaEbitda = null, caixaLiquido = false)
+        val p = RadarCalculo.pontuar(listOf(c, b, a))
+        assertEquals(listOf("AAAA3", "BBBB3", "CCCC3"), p.map { it.avaliada.ticker })
+        assertEquals(100.0, p[0].notas.final, 1e-9)
+        // B: 50 em tudo, menos dívida (0, só C ficou de fora do percentil e A tem caixa) → 50 × 90% = 45
+        assertEquals(0.0, p[1].notas.divida, 1e-9)
+        assertEquals(45.0, p[1].notas.final, 1e-9)
+        // C: banco sem dívida/EBITDA = 50 neutro → 50 × 10% = 5
+        assertEquals(50.0, p[2].notas.divida, 1e-9)
+        assertEquals(5.0, p[2].notas.final, 1e-9)
+        assertEquals(
+            1.0,
+            RadarCalculo.PESO_DY + RadarCalculo.PESO_CONSTANCIA + RadarCalculo.PESO_CRESCIMENTO +
+                RadarCalculo.PESO_PAYOUT + RadarCalculo.PESO_ROE + RadarCalculo.PESO_DIVIDA,
+            1e-12,
+        )
+    }
+
+    @Test
+    fun alertasDoRadar() {
+        // LPA 2,00 e dividendo 1,00: payout de 50%
+        val base = RadarCalculo.avaliar(linha("AAAA3", cotacao = 10.0), detalhes(lpa = 2.0), dezAnos, hoje)!!
+        assertEquals(50.0, base.payout!!, 1e-9)
+        assertTrue(base.alertas.isEmpty())
+        assertTrue(base.copy(payout = 95.0).alertas.single().startsWith("Payout alto"))
+        assertTrue(base.copy(variacao12m = -30.0, lucroCaindo = true).alertas.single().startsWith("Possível armadilha"))
+        // Caiu, mas o lucro não está caindo: sem alerta de armadilha
+        assertTrue(base.copy(variacao12m = -30.0, lucroCaindo = false).alertas.isEmpty())
+        // Lucro do trimestre 5 × 4 = 20 < 40 em 12 meses
+        val caindo = RadarCalculo.avaliar(linha("AAAA3", cotacao = 10.0), detalhes(lucro3m = 5.0, lucro12m = 40.0, lpa = 2.0), dezAnos, hoje)!!
+        assertTrue(caindo.lucroCaindo)
+    }
+
+    @Test
+    fun setoresPerenes() {
+        assertTrue(Setores.ehPerene("Energia Elétrica", "Energia Elétrica"))
+        assertTrue(Setores.ehPerene("Utilidade Pública", "Água e Saneamento"))
+        assertTrue(Setores.ehPerene("Intermediários Financeiros", "Bancos"))
+        assertTrue(Setores.ehPerene("Telecomunicações", "Telefonia Fixa"))
+        assertFalse(Setores.ehPerene("Mineração", "Minerais Metálicos"))
     }
 }

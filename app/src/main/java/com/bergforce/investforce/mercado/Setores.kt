@@ -56,6 +56,28 @@ object Setores {
         else -> null
     }
 
+    /**
+     * Setores perenes (lucro mais previsível): energia elétrica, saneamento, bancos,
+     * seguros e telecomunicações. Só uma etiqueta e um filtro opcional no Radar.
+     */
+    fun ehPerene(setor: String, subsetor: String): Boolean {
+        val t = norm(setor) + "|" + norm(subsetor)
+        return PERENE.any { t.contains(it) }
+    }
+
+    private val PERENE = listOf(
+        "energiaeletrica",
+        "agua",
+        "saneamento",
+        "intermediariosfinanceiros",
+        "bancos",
+        "seguros",
+        "seguradoras",
+        "previdencia",
+        "telecomunicacoes",
+        "telefonia",
+    )
+
     private val FINANCEIRO = listOf(
         "intermediariosfinanceiros",
         "bancos",

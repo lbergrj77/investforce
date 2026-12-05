@@ -29,7 +29,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.bergforce.investforce.mercado.CabecalhoAtualizacao
+import com.bergforce.investforce.mercado.BarraNota
+import com.bergforce.investforce.mercado.CaixaDestaque
 import com.bergforce.investforce.mercado.CartaoItem
+import com.bergforce.investforce.mercado.CorAlerta
 import com.bergforce.investforce.mercado.CorNegativo
 import com.bergforce.investforce.mercado.CorPositivo
 import com.bergforce.investforce.mercado.Etiqueta
@@ -40,6 +43,7 @@ import com.bergforce.investforce.mercado.MercadoViewModel
 import com.bergforce.investforce.mercado.RodapeInformativo
 import com.bergforce.investforce.mercado.TextoMercado
 import com.bergforce.investforce.mercado.dados.RadarEntity
+import com.bergforce.investforce.mercado.dados.listaAlertas
 import com.bergforce.investforce.mercado.dados.listaProventosPorAno
 import com.bergforce.investforce.mercado.dados.margemBazin
 import com.bergforce.investforce.mercado.dados.margemGraham
@@ -61,7 +65,12 @@ private const val EXPLICACAO =
         "Fundamentus não marca os extraordinários, um pagamento é tratado assim quando passa sozinho de 2× a mediana " +
         "anual. Preço justo: Bazin = mediana do dividendo ÷ 6%; Graham = √(22,5 × LPA × VPA), só com P/VP até 3. " +
         "Margem de segurança = preço justo ÷ cotação − 1. \"Recuperação\": caiu 20% ou mais em 12 meses com os " +
-        "fundamentos ok."
+        "fundamentos ok. Também exige lucro positivo no trimestre e em 12 meses, receita crescendo em 5 anos e " +
+        "liquidez corrente acima de 1 (fora bancos e seguradoras). A nota (0 a 100, por percentil) pesa DY " +
+        "recorrente 30%, constância dos dividendos 20%, crescimento do dividendo 15%, payout 15% (menor é melhor), " +
+        "ROE 10% e endividamento 10%. Alertas: payout acima de 90% e possível armadilha de dividendos (preço caiu " +
+        "20% ou mais e o lucro do trimestre está abaixo da média do ano). Setores perenes: energia elétrica, " +
+        "saneamento, bancos, seguros e telecomunicações."
 
 private val CATEGORIAS = listOf<Categoria?>(null, Categoria.DIVIDENDOS, Categoria.RECUPERACAO, Categoria.DIVIDENDOS_RECUPERACAO)
 
@@ -80,6 +89,7 @@ fun RadarTela(aoVoltar: () -> Unit, abrirDetalhe: (String) -> Unit, vm: MercadoV
     val radar by vm.radar.collectAsState()
     val busca by vm.busca.collectAsState()
     var filtro by rememberSaveable { mutableIntStateOf(0) }
+    var soPerenes by rememberSaveable { mutableIntStateOf(0) }
     var textoPiso by remember { mutableStateOf<String?>(null) }
 
     TelaFerramenta(titulo = "Radar de dividendos", aoVoltar = aoVoltar) {
@@ -100,6 +110,11 @@ fun RadarTela(aoVoltar: () -> Unit, abrirDetalhe: (String) -> Unit, vm: MercadoV
                 selecionado = filtro,
                 aoSelecionar = { filtro = it },
             )
+            Segmentado(
+                opcoes = listOf("Todos os setores", "Só perenes"),
+                selecionado = soPerenes,
+                aoSelecionar = { soPerenes = it },
+            )
         }
 
         val lista = radar ?: return@TelaFerramenta
@@ -114,10 +129,11 @@ fun RadarTela(aoVoltar: () -> Unit, abrirDetalhe: (String) -> Unit, vm: MercadoV
             return@TelaFerramenta
         }
 
-        val comCategoria = lista.mapNotNull { r -> categoria(r, vm.pisoDy)?.let { r to it } }
+        val comCategoria = lista.filter { soPerenes == 0 || it.perene }
+            .mapNotNull { r -> categoria(r, vm.pisoDy)?.let { r to it } }
         val filtradas = CATEGORIAS[filtro]?.let { c -> comCategoria.filter { it.second == c } } ?: comCategoria
         Text(
-            "${filtradas.size} ${if (filtradas.size == 1) "ação" else "ações"} · ordenadas pelo DY recorrente",
+            "${filtradas.size} ${if (filtradas.size == 1) "ação" else "ações"} · ordenadas pela nota",
             style = MaterialTheme.typography.bodySmall,
             color = Cores.TextoApagado,
         )
@@ -139,12 +155,18 @@ private fun CartaoRadar(r: RadarEntity, c: Categoria, aoTocar: () -> Unit) {
                 Text(r.empresa, style = MaterialTheme.typography.bodySmall, color = Cores.TextoApagado, maxLines = 1)
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text("DY RECORRENTE", style = EstiloRotulo.copy(fontSize = 9.sp))
-                Text(TextoMercado.pct(r.dyRecorrente), fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = Cores.Laranja)
+                Text("NOTA", style = EstiloRotulo.copy(fontSize = 9.sp))
+                Text(Formatos.numero1(r.nota), fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = Cores.Laranja)
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Etiqueta(c.titulo, corCategoria(c)) }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Etiqueta(c.titulo, corCategoria(c))
+            if (r.perene) Etiqueta("Setor perene", Cores.TextoApagado)
+            if (r.alertas.isNotBlank()) Etiqueta("⚠ alerta", CorAlerta)
+        }
         LinhaIndicadores {
+            Indicador("DY recorrente", TextoMercado.pct(r.dyRecorrente), Cores.Laranja)
+            Indicador("Payout", TextoMercado.pct(r.payout))
             Indicador("Cotação", Formatos.moeda(r.cotacao))
             Indicador("Bazin", "${Formatos.moeda(r.precoBazin)} (${TextoMercado.pct(r.margemBazin, sinal = true)})", corMargem(r.margemBazin))
             r.precoGraham?.let { g ->
@@ -189,9 +211,33 @@ fun RadarDetalheTela(ticker: String, aoVoltar: () -> Unit, vm: MercadoViewModel 
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(r.empresa, fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Cores.Texto)
             Text(r.setor, style = MaterialTheme.typography.bodySmall, color = Cores.TextoApagado)
-            if (c != null) Row { Etiqueta(c.titulo, corCategoria(c)) }
+            if (c != null) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Etiqueta(c.titulo, corCategoria(c))
+                if (r.perene) Etiqueta("Setor perene", Cores.TextoApagado)
+            }
             else Text("Abaixo do piso de DY de ${TextoMercado.pct(vm.pisoDy)}, sem queda para \"Recuperação\".", style = MaterialTheme.typography.bodySmall, color = Cores.TextoApagado)
             proximoProvento(r)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Cores.Pessego) }
+        }
+
+        r.listaAlertas.forEach { motivo ->
+            CaixaDestaque(CorAlerta) {
+                Text("⚠ ALERTA", style = EstiloRotulo.copy(color = CorAlerta))
+                Text(motivo, style = MaterialTheme.typography.bodySmall, color = Cores.Texto)
+            }
+        }
+
+        CartaoSecao("Nota ${Formatos.numero1(r.nota)} de 100") {
+            Text(
+                "Percentil entre as ações com fundamentos ok: 100 = a melhor delas naquele critério.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Cores.TextoApagado,
+            )
+            BarraNota("DY recorrente", r.notaDy, "30%")
+            BarraNota("Constância dos dividendos", r.notaConstancia, "20%")
+            BarraNota("Crescimento do dividendo", r.notaCrescimento, "15%")
+            BarraNota("Payout (menor é melhor)", r.notaPayout, "15%")
+            BarraNota("ROE", r.notaRoe, "10%")
+            BarraNota("Endividamento", r.notaDivida, "10%")
         }
 
         CartaoSecao("Dividendos por ação, ano a ano") {
@@ -207,6 +253,9 @@ fun RadarDetalheTela(ticker: String, aoVoltar: () -> Unit, vm: MercadoViewModel 
             LinhaValor("DY recorrente", TextoMercado.pct(r.dyRecorrente), Cores.Laranja)
             LinhaValor("Anos com proventos (de 10)", r.anosComProventos.toString())
             LinhaValor("Maior corte em 5 anos", if (r.maiorCorte <= 0) "Nenhum" else TextoMercado.pct(r.maiorCorte * 100))
+            LinhaValor("Crescimento do dividendo (ao ano)", TextoMercado.pct(r.crescimentoDividendo, sinal = true))
+            LinhaValor("Variação entre os anos (desvio ÷ média)", Formatos.numero2(r.variacaoDividendo))
+            LinhaValor("Payout (dividendo ÷ lucro por ação)", TextoMercado.pct(r.payout))
         }
 
         CartaoSecao("Preço justo") {

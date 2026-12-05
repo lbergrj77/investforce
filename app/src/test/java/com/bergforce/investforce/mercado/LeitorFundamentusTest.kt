@@ -44,6 +44,8 @@ class LeitorFundamentusTest {
         assertEquals(1_000_000_000.0, a.patrimonioLiquido)
         assertEquals(7.5, a.dividendYield)
         assertEquals("ABCD", a.empresaRaiz)
+        assertEquals(1.5, a.liquidezCorrente)
+        assertEquals(8.0, a.crescimentoReceita5a)
         assertNull(linhas[1].evEbit)
     }
 

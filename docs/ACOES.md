@@ -47,6 +47,10 @@ Código: `mercado/` (busca, calendário, banco e tarefa em segundo plano), `acoe
 - Preço justo: Bazin = mediana ÷ 0,06; Graham = √(22,5 × LPA × VPA), só com LPA e VPA positivos e P/VP ≤ 3. Margem de segurança = preço justo ÷ cotação − 1.
 - Categorias: "Dividendos" (DY ≥ piso), "Dividendos + Recuperação" (DY ≥ piso e queda de 20% ou mais em 12 meses), "Recuperação" (DY abaixo do piso, queda de 20% ou mais e todos os outros fundamentos ok).
 - Próximas datas-com: proventos já anunciados com data-com ou pagamento depois de hoje.
+- Filtros de qualidade: lucro positivo no trimestre e em 12 meses; crescimento da receita em 5 anos > 0 (quando o Fundamentus informa); liquidez corrente > 1 (não se aplica a bancos e seguradoras).
+- Nota de 0 a 100, por percentil entre as ações com fundamentos ok: DY recorrente 30%; constância dos dividendos 20% (desvio-padrão ÷ média dos 5 anos, menor é melhor); crescimento do dividendo 15% (média dos 2 anos mais recentes contra a dos anos 4 e 5, ao ano); payout 15% (mediana do dividendo ÷ LPA, menor é melhor); ROE 10%; endividamento 10% (caixa líquido = 100; bancos e seguradoras = 50, neutro). A lista sai ordenada pela nota.
+- Alertas (não eliminam): payout acima de 90%; possível armadilha de dividendos (queda de 20% ou mais em 12 meses e lucro do trimestre × 4 abaixo do lucro de 12 meses).
+- Etiqueta e filtro opcional "Setor perene": energia elétrica, saneamento, bancos, seguros e telecomunicações.
 
 ## Rodapé
 
