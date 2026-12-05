@@ -46,7 +46,8 @@ data class AcaoBarataEntity(
     val nota: Double,
     val notaEvEbit: Double,
     val notaRoic: Double,
-    val notaDivida: Double,
+    /** Qualidade financeira: dívida líquida/EBITDA e liquidez corrente. */
+    val notaQualidade: Double,
     val notaEstabilidade: Double,
     val notaLiquidez: Double,
     val cotacao: Double,
@@ -61,6 +62,11 @@ data class AcaoBarataEntity(
     /** Nome do [com.bergforce.investforce.acoesbaratas.TipoAlerta]. */
     val alerta: String,
     val motivoAlerta: String,
+    /** Mantida pela faixa de tolerância, fora pelo limite do setor... vazio = nada a dizer. */
+    val observacao: String,
+    /** F-Score adaptado (informativo): pontos e critérios avaliados; null sem balanço. */
+    val fScore: Int?,
+    val fScoreAvaliados: Int?,
 )
 
 /** Ação com os fundamentos ok no Radar de dividendos (o piso de DY é aplicado na tela). */
@@ -123,6 +129,21 @@ data class EbitTrimestreEntity(
     val ebit: Double,
 )
 
+/** Fundamentos de cada balanço, para o F-Score comparar com o balanço de um ano antes. */
+@Entity(tableName = "fundamentos", primaryKeys = ["ticker", "dataBalanco"])
+data class FundamentosEntity(
+    val ticker: String,
+    /** ISO (aaaa-mm-dd). */
+    val dataBalanco: String,
+    val lucro12m: Double?,
+    val ebitAtivo: Double?,
+    val dividaPatrimonio: Double?,
+    val liquidezCorrente: Double?,
+    val numeroAcoes: Double?,
+    val margemBruta: Double?,
+    val giroAtivos: Double?,
+)
+
 @Dao
 interface MercadoDao {
 
@@ -146,6 +167,15 @@ interface MercadoDao {
 
     @Query("SELECT * FROM ebit_trimestre")
     suspend fun ebits(): List<EbitTrimestreEntity>
+
+    @Query("SELECT * FROM fundamentos")
+    suspend fun fundamentos(): List<FundamentosEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun inserirFundamentos(l: List<FundamentosEntity>)
+
+    @Query("DELETE FROM fundamentos WHERE dataBalanco < :limite")
+    suspend fun apagarFundamentosAntigos(limite: String)
 
     @Insert
     suspend fun inserirAtualizacao(a: AtualizacaoEntity): Long
@@ -178,9 +208,10 @@ interface MercadoDao {
 const val ATUALIZACOES_GUARDADAS = 10
 
 @Database(
-    entities = [AtualizacaoEntity::class, AcaoBarataEntity::class, RadarEntity::class, EbitTrimestreEntity::class],
+    entities = [AtualizacaoEntity::class, AcaoBarataEntity::class, RadarEntity::class, EbitTrimestreEntity::class, FundamentosEntity::class],
     // v2: nota do Radar, payout, crescimento e constância dos dividendos, alertas e setor perene
-    version = 2,
+    // v3: Ações baratas com qualidade financeira, observação, F-Score e histórico de fundamentos
+    version = 3,
     exportSchema = false,
 )
 abstract class BancoMercado : RoomDatabase() {

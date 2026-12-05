@@ -6,6 +6,7 @@ import com.bergforce.investforce.mercado.AtualizadorMercado
 import com.bergforce.investforce.mercado.CalendarioB3
 import com.bergforce.investforce.mercado.ClienteFundamentus
 import com.bergforce.investforce.mercado.FonteMercado
+import com.bergforce.investforce.mercado.Fundamentos
 import com.bergforce.investforce.mercado.ResultadoAtualizacao
 import java.time.Instant
 import java.time.LocalDate
@@ -32,8 +33,18 @@ class RepositorioMercado(
         val anterior = dao.ultimaComSucessoAgora()
         val carteiraAnterior = anterior?.let { a -> dao.acoesAgora(a.id).filter { !it.reserva }.map { it.ticker } }
         val ebits = dao.ebits().associate { (it.ticker to it.dataBalanco) to it.ebit }
+        val historico = dao.fundamentos().associateBy { it.ticker to it.dataBalanco }
 
-        val r = AtualizadorMercado(fonte, progresso).executar(hoje, carteiraAnterior) { t, d -> ebits[t to d.toString()] }
+        val r = AtualizadorMercado(fonte, progresso).executar(
+            hoje,
+            carteiraAnterior,
+            ebitAnoAnterior = { t, d -> ebits[t to d.toString()] },
+            fundamentosAnoAnterior = { t, d ->
+                historico[t to d.toString()]?.let {
+                    Fundamentos(it.ticker, d, it.lucro12m, it.ebitAtivo, it.dividaPatrimonio, it.liquidezCorrente, it.numeroAcoes, it.margemBruta, it.giroAtivos)
+                }
+            },
+        )
 
         progresso("Gravando no aparelho…")
         banco.withTransaction {
@@ -63,7 +74,7 @@ class RepositorioMercado(
                     nota = n.final,
                     notaEvEbit = n.evEbit,
                     notaRoic = n.roic,
-                    notaDivida = n.divida,
+                    notaQualidade = n.qualidade,
                     notaEstabilidade = n.estabilidade,
                     notaLiquidez = n.liquidez,
                     cotacao = c.cotacao,
@@ -77,6 +88,9 @@ class RepositorioMercado(
                     variacao12m = c.variacao12m,
                     alerta = a.alerta.tipo.name,
                     motivoAlerta = a.alerta.motivo,
+                    observacao = a.pontuada.observacao,
+                    fScore = a.fScore?.pontos,
+                    fScoreAvaliados = a.fScore?.avaliados,
                 )
             })
             dao.inserirRadar(r.radar.map { rp ->
@@ -120,6 +134,10 @@ class RepositorioMercado(
                 )
             })
             dao.inserirEbits(r.ebits.map { EbitTrimestreEntity(it.ticker, it.dataBalanco.toString(), it.ebit) })
+            dao.inserirFundamentos(r.fundamentos.map {
+                FundamentosEntity(it.ticker, it.dataBalanco.toString(), it.lucro12m, it.ebitAtivo, it.dividaPatrimonio, it.liquidezCorrente, it.numeroAcoes, it.margemBruta, it.giroAtivos)
+            })
+            dao.apagarFundamentosAntigos(hoje.minusYears(2).toString())
             dao.apagarAntigas(ATUALIZACOES_GUARDADAS)
             dao.apagarAcoesOrfas()
             dao.apagarRadarOrfao()

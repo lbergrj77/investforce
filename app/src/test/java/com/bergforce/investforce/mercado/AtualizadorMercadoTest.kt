@@ -73,7 +73,7 @@ class AtualizadorMercadoTest {
 
     @Test
     fun primeiraAtualizacaoNaoMarcaNovidades() = runBlocking {
-        val r = AtualizadorMercado(fonte()).executar(hoje, null) { _, _ -> null }
+        val r = AtualizadorMercado(fonte()).executar(hoje, null, ebitAnoAnterior = { _, _ -> null })
         assertTrue(r.entraram.isEmpty())
         assertTrue(r.acoes.none { it.nova })
     }

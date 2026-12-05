@@ -56,6 +56,14 @@ data class Detalhes(
     val variacao12m: Double?,
     /** Data do último balanço processado. */
     val dataBalanco: LocalDate?,
+    val liquidezCorrente: Double? = null,
+    /** EBIT ÷ ativo, em % (aproxima o retorno sobre ativos). */
+    val ebitAtivo: Double? = null,
+    val giroAtivos: Double? = null,
+    val margemBruta: Double? = null,
+    /** Dívida (líquida, ou bruta nas páginas antigas) ÷ patrimônio. */
+    val dividaPatrimonio: Double? = null,
+    val numeroAcoes: Double? = null,
 ) {
     /** EBITDA de 12 meses, derivado de EV ÷ (EV/EBITDA). O Fundamentus não mostra o EBITDA direto. */
     val ebitda: Double?
@@ -243,6 +251,12 @@ object LeitorFundamentus {
             lucro3m = nDe("lucroliquido", 1),
             variacao12m = n("12meses"),
             dataBalanco = data(um("ultbalancoprocessado")?.texto),
+            liquidezCorrente = n("liquidezcorr"),
+            ebitAtivo = n("ebitativo"),
+            giroAtivos = n("giroativos"),
+            margemBruta = n("margbruta"),
+            dividaPatrimonio = n("divliqpatrim") ?: n("divbrpatrim"),
+            numeroAcoes = n("nroacoes"),
         )
     }
 

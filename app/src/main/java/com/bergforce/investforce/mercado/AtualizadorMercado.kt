@@ -17,8 +17,8 @@ interface FonteMercado {
     suspend fun proventos(ticker: String): List<Provento>
 }
 
-/** Ação da carteira (ou da reserva) com alerta e marca de novidade. */
-data class AcaoFinal(val pontuada: Pontuada, val alerta: Alerta, val nova: Boolean)
+/** Ação da carteira (ou da reserva) com alerta, marca de novidade e F-Score (informativo). */
+data class AcaoFinal(val pontuada: Pontuada, val alerta: Alerta, val nova: Boolean, val fScore: ResultadoFScore? = null)
 
 /** EBIT de um trimestre, guardado para comparar com o mesmo trimestre do ano seguinte. */
 data class EbitTrimestre(val ticker: String, val dataBalanco: LocalDate, val ebit: Double)
@@ -31,6 +31,8 @@ data class ResultadoAtualizacao(
     val radar: List<RadarPontuada>,
     val ebits: List<EbitTrimestre>,
     val requisicoes: Int,
+    /** Fundamentos de cada balanço visto, para o F-Score do ano que vem. */
+    val fundamentos: List<Fundamentos> = emptyList(),
 ) {
     val carteira: List<AcaoFinal> get() = acoes.filter { !it.pontuada.reserva }
     val alertas: Int get() = carteira.count { it.alerta.tipo == com.bergforce.investforce.acoesbaratas.TipoAlerta.QUEDA_PROPRIA }
@@ -58,6 +60,7 @@ class AtualizadorMercado(
         hoje: LocalDate,
         carteiraAnterior: List<String>?,
         ebitAnoAnterior: (ticker: String, data: LocalDate) -> Double?,
+        fundamentosAnoAnterior: (ticker: String, data: LocalDate) -> Fundamentos? = { _, _ -> null },
     ): ResultadoAtualizacao {
         progresso("Buscando a tabela da bolsa…")
         requisicoes++
@@ -75,7 +78,7 @@ class AtualizadorMercado(
             if (AcoesBaratasCalculo.filtroDetalhes(d) != null) continue
             aprovadas += AcoesBaratasCalculo.candidata(f, ordem, d)
         }
-        val pontuadas = AcoesBaratasCalculo.pontuar(aprovadas)
+        val pontuadas = AcoesBaratasCalculo.montarCarteira(AcoesBaratasCalculo.pontuar(aprovadas), carteiraAnterior)
 
         // ---------------- Ferramenta 2: radar de dividendos
         val universoRadar = Indicadores.umaClassePorEmpresa(tabela).filter { RadarCalculo.filtroTabela(it) == null }
@@ -108,14 +111,19 @@ class AtualizadorMercado(
 
         val carteiraAtual = acoes.filter { !it.first.reserva }.map { it.first.candidata.ticker }
         val (entraram, sairam) = AcoesBaratasCalculo.comparar(carteiraAnterior, carteiraAtual)
-        val finais = acoes.map { (p, a) -> AcaoFinal(p, a, nova = p.candidata.ticker in entraram) }
+        val finais = acoes.map { (p, a) ->
+            val f = cacheDetalhes[p.candidata.ticker]?.let { with(FScore) { it.fundamentos() } }
+            val fs = f?.let { FScore.calcular(it, fundamentosAnoAnterior(it.ticker, it.dataBalanco.minusYears(1))) }
+            AcaoFinal(p, a, nova = p.candidata.ticker in entraram, fScore = fs)
+        }
+        val fundamentos = cacheDetalhes.values.filterNotNull().mapNotNull { with(FScore) { it.fundamentos() } }
 
         val ebits = cacheDetalhes.values.filterNotNull().mapNotNull { d ->
             val data = d.dataBalanco ?: return@mapNotNull null
             val e = d.ebit3m ?: return@mapNotNull null
             EbitTrimestre(d.ticker, data, e)
         }
-        return ResultadoAtualizacao(finais, entraram, sairam, RadarCalculo.pontuar(radar), ebits, requisicoes)
+        return ResultadoAtualizacao(finais, entraram, sairam, RadarCalculo.pontuar(radar), ebits, requisicoes, fundamentos)
     }
 
     /** Mediana da variação em 12 meses das empresas mais líquidas do mesmo setor (até 8). */

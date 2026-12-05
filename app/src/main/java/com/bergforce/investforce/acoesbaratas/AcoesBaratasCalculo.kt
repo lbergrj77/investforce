@@ -2,6 +2,7 @@ package com.bergforce.investforce.acoesbaratas
 
 import com.bergforce.investforce.mercado.Detalhes
 import com.bergforce.investforce.mercado.Indicadores
+import com.bergforce.investforce.mercado.LeitorFundamentus
 import com.bergforce.investforce.mercado.LinhaResultado
 import com.bergforce.investforce.mercado.Setores
 import com.bergforce.investforce.util.Formatos
@@ -9,10 +10,8 @@ import java.time.LocalDate
 import kotlin.math.ln
 import kotlin.math.roundToInt
 
-/** Ação na fila, com as posições nos dois rankings. Menor [soma] = mais à frente. */
-data class NaFila(val linha: LinhaResultado, val posicaoEvEbit: Int, val posicaoRoic: Int) {
-    val soma: Int get() = posicaoEvEbit + posicaoRoic
-}
+/** Ação na fila, com a posição no ranking de EV/EBIT (1 = a mais barata) e no de ROIC. */
+data class NaFila(val linha: LinhaResultado, val posicaoEvEbit: Int, val posicaoRoic: Int)
 
 /** Ação aprovada em todos os filtros, com o que é preciso para a nota e os alertas. */
 data class Candidata(
@@ -33,24 +32,37 @@ data class Candidata(
     val ebit12m: Double,
     val variacao12m: Double?,
     val dataBalanco: LocalDate?,
+    val liquidezCorrente: Double? = null,
 )
 
 /** Notas parciais de 0 a 100 e a nota final ponderada. */
 data class Notas(
     val evEbit: Double,
+    /** Qualidade financeira: dívida líquida/EBITDA e liquidez corrente. */
+    val qualidade: Double,
     val roic: Double,
-    val divida: Double,
     val estabilidade: Double,
     val liquidez: Double,
 ) {
     val final: Double
-        get() = evEbit * AcoesBaratasCalculo.PESO_EV_EBIT + roic * AcoesBaratasCalculo.PESO_ROIC +
-            divida * AcoesBaratasCalculo.PESO_DIVIDA + estabilidade * AcoesBaratasCalculo.PESO_ESTABILIDADE +
+        get() = evEbit * AcoesBaratasCalculo.PESO_EV_EBIT + qualidade * AcoesBaratasCalculo.PESO_QUALIDADE +
+            roic * AcoesBaratasCalculo.PESO_ROIC + estabilidade * AcoesBaratasCalculo.PESO_ESTABILIDADE +
             liquidez * AcoesBaratasCalculo.PESO_LIQUIDEZ
 }
 
-data class Pontuada(val candidata: Candidata, val notas: Notas, val posicao: Int) {
-    val reserva: Boolean get() = posicao > AcoesBaratasCalculo.TAMANHO_CARTEIRA
+/**
+ * Ação pontuada. [posicao] = lugar pela nota entre as aprovadas. [naCarteira] decide quem
+ * compõe as 30 (faixa de tolerância e limite por setor); as demais são reserva.
+ */
+data class Pontuada(
+    val candidata: Candidata,
+    val notas: Notas,
+    val posicao: Int,
+    val naCarteira: Boolean = posicao <= AcoesBaratasCalculo.TAMANHO_CARTEIRA,
+    /** Explicação curta: mantida pela faixa de tolerância, fora pelo limite do setor... */
+    val observacao: String = "",
+) {
+    val reserva: Boolean get() = !naCarteira
 }
 
 enum class TipoAlerta { NENHUM, QUEDA_PROPRIA, QUEDA_MERCADO }
@@ -62,13 +74,21 @@ data class Alerta(val tipo: TipoAlerta, val motivo: String) {
 }
 
 /**
- * Ferramenta "Ações baratas": EV/EBIT baixo com ROIC alto, filtros de qualidade e nota de 0 a 100.
+ * Ferramenta "Ações baratas": fila pelo EV/EBIT (mais barata primeiro), exclusões e filtros de
+ * qualidade, nota de 0 a 100 e carteira de 30 com faixa de tolerância e limite por setor.
  * Kotlin puro, sem `android.*`.
  */
 object AcoesBaratasCalculo {
 
     const val TAMANHO_CARTEIRA = 30
-    const val TAMANHO_APROVADAS = 40
+    const val TAMANHO_RESERVA = 10
+
+    /** Quem já está na carteira só sai se cair abaixo desta posição na nota. */
+    const val POSICAO_TOLERANCIA = 45
+
+    /** Aprovadas que a fila precisa reunir: até a última posição da faixa de tolerância. */
+    const val TAMANHO_APROVADAS = POSICAO_TOLERANCIA
+    const val MAXIMO_POR_SETOR = 5
     const val PESO_POR_ACAO = 100.0 / TAMANHO_CARTEIRA
 
     const val LIQUIDEZ_MINIMA = 1_000_000.0
@@ -78,10 +98,10 @@ object AcoesBaratasCalculo {
     /** EBIT do trimestre × 4 acima deste múltiplo do EBIT de 12 meses reprova (não recorrente). */
     const val LIMITE_EBIT_ANUALIZADO = 2.0
 
-    const val PESO_EV_EBIT = 0.40
-    const val PESO_ROIC = 0.20
-    const val PESO_DIVIDA = 0.15
-    const val PESO_ESTABILIDADE = 0.15
+    const val PESO_EV_EBIT = 0.50
+    const val PESO_QUALIDADE = 0.20
+    const val PESO_ROIC = 0.10
+    const val PESO_ESTABILIDADE = 0.10
     const val PESO_LIQUIDEZ = 0.10
 
     /** Queda em 12 meses a partir da qual há alerta (em %). */
@@ -92,26 +112,44 @@ object AcoesBaratasCalculo {
 
     // ---------------------------------------------------------------- universo e fila
 
-    /** Base: EV/EBIT > 0, ROIC > 0, P/L > 0; depois, uma classe por empresa (a mais líquida). */
+    /**
+     * Base: EV/EBIT > 0, ROIC > 0 e P/L > 0 (P/L positivo = lucro positivo em 12 meses);
+     * depois, uma classe por empresa (a mais líquida).
+     */
     fun universo(linhas: List<LinhaResultado>): List<LinhaResultado> =
         Indicadores.umaClassePorEmpresa(
             linhas.filter { (it.evEbit ?: 0.0) > 0 && (it.roic ?: 0.0) > 0 && (it.pl ?: 0.0) > 0 }
         )
 
-    /**
-     * Fila: soma das posições no ranking de EV/EBIT (crescente) e de ROIC (decrescente).
-     * Empate na soma: fica à frente quem tem o menor EV/EBIT.
-     */
+    /** Fila: do menor para o maior EV/EBIT. Empate: maior ROIC primeiro. */
     fun fila(universo: List<LinhaResultado>): List<NaFila> {
-        val posEv = universo.sortedWith(compareBy({ it.evEbit!! }, { it.ticker }))
-            .mapIndexed { i, l -> l.ticker to i + 1 }.toMap()
         val posRoic = universo.sortedWith(compareByDescending<LinhaResultado> { it.roic!! }.thenBy { it.ticker })
             .mapIndexed { i, l -> l.ticker to i + 1 }.toMap()
-        return universo.map { NaFila(it, posEv.getValue(it.ticker), posRoic.getValue(it.ticker)) }
-            .sortedWith(compareBy({ it.soma }, { it.linha.evEbit!! }, { it.linha.ticker }))
+        return universo.sortedWith(compareBy<LinhaResultado> { it.evEbit!! }.thenByDescending { it.roic!! }.thenBy { it.ticker })
+            .mapIndexed { i, l -> NaFila(l, i + 1, posRoic.getValue(l.ticker)) }
     }
 
-    // ---------------------------------------------------------------- filtros
+    // ---------------------------------------------------------------- exclusões e filtros
+
+    /**
+     * Exclusões feitas antes de qualquer filtro: empresa em recuperação judicial, setor excluído
+     * (bancos, seguradoras e financeiras; varejo, como Magazine Luiza e Americanas; construção
+     * civil) e prejuízo no último trimestre ou em 12 meses.
+     */
+    fun exclusaoPrevia(d: Detalhes): String? {
+        if (emRecuperacaoJudicial(d.empresa)) return "em recuperação judicial"
+        Setores.excluidaAcoesBaratas(d.setor, d.subsetor)?.let { return "setor excluído ($it)" }
+        val l3 = d.lucro3m
+        val l12 = d.lucro12m
+        if (l3 == null || l3 <= 0 || l12 == null || l12 <= 0) return "lucro não positivo no trimestre ou em 12 meses"
+        return null
+    }
+
+    /** O Fundamentus não marca a recuperação judicial; algumas empresas trazem isso no nome. */
+    fun emRecuperacaoJudicial(empresa: String): Boolean {
+        val c = LeitorFundamentus.chave(empresa)
+        return c.contains("recuperacaojudicial") || c.contains("recjudicial") || c.contains("emrecuperacao")
+    }
 
     /**
      * Filtros que só precisam da tabela da bolsa toda (evitam buscar detalhes à toa).
@@ -124,12 +162,9 @@ object AcoesBaratasCalculo {
         else -> null
     }
 
-    /** Exclusão por setor e filtros que dependem da página de detalhes, na ordem pedida. */
+    /** Exclusões prévias e depois os filtros que dependem da página de detalhes. */
     fun filtroDetalhes(d: Detalhes): String? {
-        Setores.excluidaAcoesBaratas(d.setor, d.subsetor)?.let { return "setor excluído ($it)" }
-        val l3 = d.lucro3m
-        val l12 = d.lucro12m
-        if (l3 == null || l3 <= 0 || l12 == null || l12 <= 0) return "lucro não positivo no trimestre ou em 12 meses"
+        exclusaoPrevia(d)?.let { return it }
         if ((d.patrimonioLiquido ?: 0.0) <= 0) return "patrimônio líquido não positivo"
         if (!Indicadores.endividamento(d).passa(DIVIDA_MAXIMA)) return "dívida líquida/EBITDA acima de 3"
         val e3 = d.ebit3m
@@ -162,29 +197,36 @@ object AcoesBaratasCalculo {
             ebit12m = d.ebit12m!!,
             variacao12m = d.variacao12m,
             dataBalanco = d.dataBalanco,
+            liquidezCorrente = l.liquidezCorrente ?: d.liquidezCorrente,
         )
     }
 
     // ---------------------------------------------------------------- nota
 
     /**
-     * Nota de 0 a 100 por percentil entre as aprovadas. Devolve da maior para a menor nota,
-     * já com a posição (1 a 30 = carteira; 31 a 40 = reserva).
+     * Nota de 0 a 100 por percentil entre as aprovadas: EV/EBIT 50% (menor é melhor), qualidade
+     * financeira 20% (média dos percentis de dívida líquida/EBITDA, com caixa líquido = nota cheia,
+     * e de liquidez corrente), ROIC 10%, EBIT estável 10% e liquidez 10%.
+     * Devolve da maior para a menor nota, com a posição.
      */
     fun pontuar(aprovadas: List<Candidata>): List<Pontuada> {
         if (aprovadas.isEmpty()) return emptyList()
         val pEv = Indicadores.percentis(aprovadas.map { it.evEbit }, maiorMelhor = false)
         val pRoic = Indicadores.percentis(aprovadas.map { it.roic }, maiorMelhor = true)
-        // Caixa líquido é o melhor caso: nota cheia. As demais, pelo percentil da razão.
         val pDiv = Indicadores.percentis(aprovadas.map { if (it.caixaLiquido) -1.0 else it.dividaEbitda }, maiorMelhor = false)
             .mapIndexed { i, p -> if (aprovadas[i].caixaLiquido) 1.0 else p }
+        // Liquidez corrente: percentil só entre quem tem o dado
+        val comLc = aprovadas.withIndex().filter { it.value.liquidezCorrente != null }
+        val pLcLista = Indicadores.percentis(comLc.map { it.value.liquidezCorrente!! }, maiorMelhor = true)
+        val pLc = comLc.mapIndexed { j, iv -> iv.index to pLcLista[j] }.toMap()
         val pEst = Indicadores.percentis(aprovadas.map { Indicadores.desvioEbit(it.ebit3m, it.ebit12m) }, maiorMelhor = false)
         val pLiq = Indicadores.percentis(aprovadas.map { ln(maxOf(it.liquidez, 1.0)) }, maiorMelhor = true)
         val comNotas = aprovadas.mapIndexed { i, c ->
+            val qualidade = pLc[i]?.let { (pDiv[i] + it) / 2 } ?: pDiv[i]
             c to Notas(
                 evEbit = pEv[i] * 100,
+                qualidade = qualidade * 100,
                 roic = pRoic[i] * 100,
-                divida = pDiv[i] * 100,
                 estabilidade = pEst[i] * 100,
                 liquidez = pLiq[i] * 100,
             )
@@ -196,6 +238,59 @@ object AcoesBaratasCalculo {
 
     /** Nota exibida, com 1 casa. */
     fun arredondar(v: Double): Double = (v * 10).roundToInt() / 10.0
+
+    // ---------------------------------------------------------------- carteira
+
+    /**
+     * Monta a carteira de 30 a partir das pontuadas (em ordem de nota):
+     * 1. faixa de tolerância: quem já estava na carteira anterior fica enquanto estiver até a 45ª posição;
+     * 2. as vagas restantes vão para as maiores notas;
+     * 3. no máximo 5 ações por setor nos dois passos.
+     * As que não entram formam a reserva (as 10 primeiras são guardadas).
+     * Devolve a carteira (por posição) seguida da reserva.
+     */
+    fun montarCarteira(pontuadas: List<Pontuada>, carteiraAnterior: List<String>?): List<Pontuada> {
+        val anteriores = carteiraAnterior.orEmpty().toSet()
+        val escolhidas = linkedMapOf<String, Pontuada>()
+        val porSetor = mutableMapOf<String, Int>()
+        fun cabe(p: Pontuada) = (porSetor[chaveSetor(p)] ?: 0) < MAXIMO_POR_SETOR
+        fun incluir(p: Pontuada, observacao: String) {
+            escolhidas[p.candidata.ticker] = p.copy(naCarteira = true, observacao = observacao)
+            porSetor.merge(chaveSetor(p), 1, Int::plus)
+        }
+        // 1. Mantidas pela faixa de tolerância
+        for (p in pontuadas) {
+            if (p.candidata.ticker in anteriores && p.posicao <= POSICAO_TOLERANCIA && cabe(p)) {
+                incluir(p, if (p.posicao > TAMANHO_CARTEIRA) "Mantida pela faixa de tolerância (até a ${POSICAO_TOLERANCIA}ª posição)." else "")
+            }
+        }
+        // 2. Vagas restantes pelas maiores notas
+        val foraPeloSetor = mutableSetOf<String>()
+        for (p in pontuadas) {
+            if (escolhidas.size >= TAMANHO_CARTEIRA) break
+            if (p.candidata.ticker in escolhidas) continue
+            if (!cabe(p)) {
+                foraPeloSetor += p.candidata.ticker
+                continue
+            }
+            incluir(p, "")
+        }
+        val carteira = escolhidas.values.sortedBy { it.posicao }
+        val reserva = pontuadas.filter { it.candidata.ticker !in escolhidas }
+            .take(TAMANHO_RESERVA)
+            .map { p ->
+                val obs = when {
+                    p.candidata.ticker in foraPeloSetor ->
+                        "Ficou de fora pelo limite de $MAXIMO_POR_SETOR ações do setor ${p.candidata.setor}."
+                    p.posicao <= TAMANHO_CARTEIRA -> "Ficou de fora porque a faixa de tolerância manteve ações da carteira anterior."
+                    else -> ""
+                }
+                p.copy(naCarteira = false, observacao = obs)
+            }
+        return carteira + reserva
+    }
+
+    private fun chaveSetor(p: Pontuada) = LeitorFundamentus.chave(p.candidata.setor).ifBlank { p.candidata.ticker }
 
     // ---------------------------------------------------------------- alertas
 

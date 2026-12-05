@@ -28,24 +28,23 @@ class AcoesBaratasCalculoTest {
     }
 
     @Test
-    fun filaPelaSomaDasPosicoes() {
+    fun filaPeloEvEbit() {
         val u = listOf(
-            linha("AAAA3", evEbit = 2.0, roic = 5.0), // EV 1º, ROIC 3º → 4
-            linha("BBBB3", evEbit = 3.0, roic = 30.0), // EV 2º, ROIC 1º → 3
-            linha("CCCC3", evEbit = 4.0, roic = 20.0), // EV 3º, ROIC 2º → 5
+            linha("AAAA3", evEbit = 4.0, roic = 50.0),
+            linha("BBBB3", evEbit = 2.0, roic = 5.0),
+            linha("CCCC3", evEbit = 3.0, roic = 20.0),
         )
         val f = AcoesBaratasCalculo.fila(u)
-        assertEquals(listOf("BBBB3", "AAAA3", "CCCC3"), f.map { it.linha.ticker })
-        assertEquals(3, f[0].soma)
-        assertEquals(2, f[0].posicaoEvEbit)
-        assertEquals(1, f[0].posicaoRoic)
+        assertEquals(listOf("BBBB3", "CCCC3", "AAAA3"), f.map { it.linha.ticker })
+        assertEquals(1, f[0].posicaoEvEbit)
+        assertEquals(3, f[0].posicaoRoic)
     }
 
     @Test
-    fun empateNaSomaFicaComMenorEvEbit() {
+    fun empateNoEvEbitFicaComMaiorRoic() {
         val u = listOf(
-            linha("AAAA3", evEbit = 3.0, roic = 10.0), // EV 2º + ROIC 1º = 3
-            linha("BBBB3", evEbit = 2.0, roic = 5.0), // EV 1º + ROIC 2º = 3
+            linha("AAAA3", evEbit = 3.0, roic = 10.0),
+            linha("BBBB3", evEbit = 3.0, roic = 25.0),
         )
         assertEquals(listOf("BBBB3", "AAAA3"), AcoesBaratasCalculo.fila(u).map { it.linha.ticker })
     }
@@ -118,21 +117,30 @@ class AcoesBaratasCalculoTest {
         val b = candidata("BBBB3", ordem = 1, evEbit = 5.0, roic = 20.0, divida = 1.0, ebit3m = 30.0, liquidez = 1e7)
         val c = candidata("CCCC3", ordem = 2, evEbit = 4.0, roic = 10.0, divida = 2.0, ebit3m = 20.0, liquidez = 1e6)
         val p = AcoesBaratasCalculo.pontuar(listOf(c, b, a))
-        assertEquals(listOf("AAAA3", "BBBB3", "CCCC3"), p.map { it.candidata.ticker })
-        assertEquals(listOf(1, 2, 3), p.map { it.posicao })
-
         // A é a melhor em tudo: 100
+        assertEquals(listOf("AAAA3", "CCCC3", "BBBB3"), p.map { it.candidata.ticker })
+        assertEquals(listOf(1, 2, 3), p.map { it.posicao })
         assertEquals(100.0, p[0].notas.final, 1e-9)
-        // B: EV/EBIT 0, ROIC 50, dívida 50, EBIT estável 0 (empata com C), liquidez 50
-        val nb = p[1].notas
+        // C: só o EV/EBIT (50) conta: 50 × 50% = 25
+        assertEquals(25.0, p[1].notas.final, 1e-9)
+        // B: EV/EBIT 0, qualidade 50, ROIC 50, EBIT estável 0 (empata com C), liquidez 50 → 10 + 5 + 5 = 20
+        val nb = p[2].notas
         assertEquals(0.0, nb.evEbit, 1e-9)
+        assertEquals(50.0, nb.qualidade, 1e-9)
         assertEquals(50.0, nb.roic, 1e-9)
-        assertEquals(50.0, nb.divida, 1e-9)
         assertEquals(0.0, nb.estabilidade, 1e-9)
         assertEquals(50.0, nb.liquidez, 1e-9)
-        assertEquals(22.5, nb.final, 1e-9) // 0×40% + 50×20% + 50×15% + 0×15% + 50×10%
-        // C: só o EV/EBIT (50) conta: 50 × 40% = 20
-        assertEquals(20.0, p[2].notas.final, 1e-9)
+        assertEquals(20.0, nb.final, 1e-9)
+    }
+
+    @Test
+    fun qualidadeFinanceiraUsaLiquidezCorrente() {
+        // Mesma dívida; a liquidez corrente desempata a qualidade
+        val a = candidata("AAAA3", ordem = 0, divida = 1.0, liquidezCorrente = 2.0)
+        val b = candidata("BBBB3", ordem = 1, divida = 1.0, liquidezCorrente = 1.1)
+        val p = AcoesBaratasCalculo.pontuar(listOf(a, b)).associateBy { it.candidata.ticker }
+        assertEquals(50.0, p.getValue("AAAA3").notas.qualidade, 1e-9) // (0 + 100) ÷ 2
+        assertEquals(0.0, p.getValue("BBBB3").notas.qualidade, 1e-9)
     }
 
     @Test
@@ -143,16 +151,16 @@ class AcoesBaratasCalculoTest {
             candidata("CCCC3", ordem = 2, divida = 0.5),
         )
         val p = AcoesBaratasCalculo.pontuar(l).associateBy { it.candidata.ticker }
-        assertEquals(100.0, p.getValue("AAAA3").notas.divida, 1e-9)
-        assertEquals(100.0, p.getValue("BBBB3").notas.divida, 1e-9)
-        assertEquals(0.0, p.getValue("CCCC3").notas.divida, 1e-9)
+        assertEquals(100.0, p.getValue("AAAA3").notas.qualidade, 1e-9)
+        assertEquals(100.0, p.getValue("BBBB3").notas.qualidade, 1e-9)
+        assertEquals(0.0, p.getValue("CCCC3").notas.qualidade, 1e-9)
     }
 
     @Test
     fun pesosSomamCemEReservaDepoisDaTrigesima() {
         assertEquals(
             1.0,
-            AcoesBaratasCalculo.PESO_EV_EBIT + AcoesBaratasCalculo.PESO_ROIC + AcoesBaratasCalculo.PESO_DIVIDA +
+            AcoesBaratasCalculo.PESO_EV_EBIT + AcoesBaratasCalculo.PESO_ROIC + AcoesBaratasCalculo.PESO_QUALIDADE +
                 AcoesBaratasCalculo.PESO_ESTABILIDADE + AcoesBaratasCalculo.PESO_LIQUIDEZ,
             1e-12,
         )
@@ -162,6 +170,52 @@ class AcoesBaratasCalculoTest {
         assertEquals(30, p.count { !it.reserva })
         assertEquals(10, p.count { it.reserva })
         assertTrue(p.first().notas.final >= p.last().notas.final)
+    }
+
+    // ---------------------------------------------------------------- carteira
+
+    private fun pontuadas(n: Int, setor: (Int) -> String = { "Setor $it" }) =
+        (1..n).map { i -> Pontuada(candidata("T%03d3".format(i), ordem = i, setor = setor(i)), NOTAS, posicao = i) }
+
+    @Test
+    fun faixaDeTolerancia() {
+        val p = pontuadas(50)
+        // Anterior: T040 (posição 40) fica; T046 (posição 46) sai
+        val r = AcoesBaratasCalculo.montarCarteira(p, listOf("T0403", "T0463", "T0013"))
+        val carteira = r.filter { it.naCarteira }.map { it.candidata.ticker }
+        assertEquals(30, carteira.size)
+        assertTrue("T0403" in carteira)
+        assertFalse("T0463" in carteira)
+        // A 30ª pela nota cede a vaga para a mantida
+        assertFalse("T0303" in carteira)
+        val t030 = r.first { it.candidata.ticker == "T0303" }
+        assertTrue(t030.reserva)
+        assertTrue(t030.observacao.contains("faixa de tolerância"))
+        assertTrue(r.first { it.candidata.ticker == "T0403" }.observacao.startsWith("Mantida"))
+        assertEquals(10, r.count { it.reserva })
+    }
+
+    @Test
+    fun limiteDeCincoPorSetor() {
+        // As 8 primeiras são do mesmo setor
+        val p = pontuadas(40) { i -> if (i <= 8) "Petróleo" else "Setor $i" }
+        val r = AcoesBaratasCalculo.montarCarteira(p, null)
+        val carteira = r.filter { it.naCarteira }
+        assertEquals(30, carteira.size)
+        assertEquals(5, carteira.count { it.candidata.setor == "Petróleo" })
+        val t006 = r.first { it.candidata.ticker == "T0063" }
+        assertTrue(t006.reserva)
+        assertTrue(t006.observacao.contains("limite de 5"))
+    }
+
+    @Test
+    fun exclusoesAntesDosFiltros() {
+        assertEquals("em recuperação judicial", AcoesBaratasCalculo.exclusaoPrevia(detalhes().copy(empresa = "OI S.A. - EM RECUPERAÇÃO JUDICIAL")))
+        assertTrue(AcoesBaratasCalculo.emRecuperacaoJudicial("Americanas S.A. Em Recuperação Judicial"))
+        assertFalse(AcoesBaratasCalculo.emRecuperacaoJudicial("CIA ENERGETICA DE MINAS GERAIS - CEMIG"))
+        assertEquals("setor excluído (varejo)", AcoesBaratasCalculo.exclusaoPrevia(detalhes(setor = "Comércio", subsetor = "Eletrodomésticos")))
+        assertEquals("lucro não positivo no trimestre ou em 12 meses", AcoesBaratasCalculo.exclusaoPrevia(detalhes(lucro3m = -5.0)))
+        assertNull(AcoesBaratasCalculo.exclusaoPrevia(detalhes()))
     }
 
     // ---------------------------------------------------------------- alertas
@@ -302,10 +356,12 @@ class AcoesBaratasCalculoTest {
             ebit12m: Double = 100.0,
             liquidez: Double = 5e6,
             variacao: Double? = -5.0,
+            setor: String = "Setor $ticker",
+            liquidezCorrente: Double? = null,
         ) = Candidata(
             ticker = ticker,
             empresa = "Empresa $ticker",
-            setor = "Setor",
+            setor = setor,
             subsetor = "Subsetor",
             setorId = 1,
             ordemNaFila = ordem,
@@ -319,6 +375,9 @@ class AcoesBaratasCalculoTest {
             ebit12m = ebit12m,
             variacao12m = variacao,
             dataBalanco = LocalDate.of(2026, 9, 30),
+            liquidezCorrente = liquidezCorrente,
         )
+
+        val NOTAS = Notas(50.0, 50.0, 50.0, 50.0, 50.0)
     }
 }

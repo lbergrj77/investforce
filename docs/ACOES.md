@@ -18,24 +18,24 @@ Código: `mercado/` (busca, calendário, banco e tarefa em segundo plano), `acoe
 
 ## Ferramenta 1: Ações baratas (30 ações, 3,33% cada)
 
-1. Base: EV/EBIT > 0, ROIC > 0 e P/L > 0. Uma classe por empresa (4 primeiras letras do ticker), a de maior liquidez.
-2. Fila: soma das posições no ranking de EV/EBIT (crescente) e de ROIC (decrescente). Empate: menor EV/EBIT.
-3. Na ordem da fila, até 40 aprovadas:
-   - exclusão de bancos, seguradoras, previdência e financeiras; varejo (inclui farmácias e atacarejo); construção civil e incorporadoras. Materiais de construção e fabricantes (ALPA, VULC, LEVE) ficam;
-   - liquidez média diária ≥ R$ 1 milhão; cotação ≥ R$ 1,00; margem EBIT > 0 (estes três vêm da tabela, sem buscar detalhes);
-   - lucro no trimestre > 0 e em 12 meses > 0; patrimônio líquido > 0;
-   - dívida líquida/EBITDA ≤ 3 (caixa líquido passa). EBITDA = valor da firma ÷ (EV/EBITDA), porque o Fundamentus não mostra o EBITDA;
-   - EBIT recorrente: reprova se EBIT do trimestre × 4 > 2 × EBIT de 12 meses (aproximação: o Fundamentus não traz 3 anos de EBIT).
-4. Nota de 0 a 100 por percentil entre as aprovadas (fração das outras que ficaram estritamente piores; empates recebem a mesma nota):
-   EV/EBIT 40% (menor é melhor), ROIC 20%, dívida 15% (caixa líquido = nota cheia), EBIT estável 15% (|tri × 4 ÷ 12m − 1|, menor é melhor), liquidez 10% (log do volume).
-5. Carteira: as 30 maiores notas. Posições 31 a 40: reserva.
-6. Alertas (a queda não elimina e não entra na nota):
+1. Exclusões antes de qualquer filtro: prejuízo em 12 meses (P/L ≤ 0) ou no último trimestre; recuperação judicial quando o nome da empresa indica; bancos, seguradoras, previdência e financeiras; varejo (inclui farmácias e atacarejo; ex.: Magazine Luiza, Americanas); construção civil e incorporadoras. Materiais de construção e fabricantes (ALPA, VULC, LEVE) ficam.
+2. Base: EV/EBIT > 0 e ROIC > 0. Uma classe por empresa (4 primeiras letras do ticker), a de maior liquidez.
+3. Fila: do menor para o maior EV/EBIT (como o Acquirer's Multiple de Tobias Carlisle). Empate: maior ROIC.
+4. Na ordem da fila, até 45 aprovadas:
+   - liquidez média diária ≥ R$ 1 milhão; cotação ≥ R$ 1,00; margem EBIT > 0 (da tabela, sem buscar detalhes);
+   - patrimônio líquido > 0;
+   - dívida líquida/EBITDA ≤ 3 (caixa líquido passa). EBITDA = valor da firma ÷ (EV/EBITDA);
+   - EBIT recorrente: reprova se EBIT do trimestre × 4 > 2 × EBIT de 12 meses.
+5. Nota de 0 a 100 por percentil entre as aprovadas: EV/EBIT 50%; qualidade financeira 20% (média dos percentis de dívida líquida/EBITDA, com caixa líquido = nota cheia, e de liquidez corrente); ROIC 10%; EBIT estável 10%; liquidez 10% (log do volume).
+6. Carteira de 30: primeiro ficam as ações da carteira anterior que estão até a 45ª posição (faixa de tolerância); as vagas restantes vão para as maiores notas. No máximo 5 ações por setor. As 10 seguintes formam a reserva, com o motivo quando ficaram de fora pelo setor ou pela tolerância.
+7. F-Score adaptado de Piotroski (0 a 8), só informativo: lucro e EBIT/ativo positivos e, contra o balanço de um ano antes (guardado no aparelho), EBIT/ativo maior, endividamento menor, liquidez corrente maior, sem emissão de ações, margem bruta maior e giro do ativo maior. O critério de fluxo de caixa do original fica de fora.
+8. Alertas (a queda não elimina e não entra na nota):
    - "⚠ queda própria": variação em 12 meses ≤ −25%, 20 p.p. ou mais abaixo da mediana dos pares do setor (até 8 empresas mais líquidas do mesmo setor) e EBIT do trimestre menor que o do mesmo trimestre do ano anterior;
    - o EBIT do ano anterior vem do histórico guardado no aparelho. Enquanto não houver um ano de histórico, compara com a média trimestral dos últimos 12 meses (o motivo do alerta avisa que é aproximação);
    - setor sem pares suficientes: usa a mediana da amostra de ações analisadas na atualização;
    - caso contrário, quem caiu 25% ou mais recebe "queda de mercado/setor".
-7. 🆕 marca quem entrou na carteira em relação à atualização anterior; quem saiu aparece no resumo.
-8. Rebalanceamento: 1º dia útil (calendário da B3) de janeiro, abril, julho e outubro. A tela mostra "DIA DE REBALANCEAMENTO" e a data do próximo.
+9. 🆕 marca quem entrou na carteira em relação à atualização anterior; quem saiu aparece no resumo.
+10. Rebalanceamento: 1º dia útil (calendário da B3) de janeiro, abril, julho e outubro. A tela mostra "DIA DE REBALANCEAMENTO" e a data do próximo.
 
 ## Ferramenta 2: Radar de dividendos
 

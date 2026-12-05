@@ -42,15 +42,18 @@ import com.bergforce.investforce.util.Formatos
 import java.time.LocalDate
 
 private const val EXPLICACAO =
-    "Como a lista é montada: empresas com EV/EBIT, ROIC e P/L positivos, sem bancos, seguradoras, financeiras, " +
-        "varejo e construção civil, uma classe por empresa (a mais líquida). A fila soma as posições no ranking de " +
-        "EV/EBIT (menor é melhor) e de ROIC (maior é melhor). Na ordem da fila, passam as que têm liquidez de pelo " +
-        "menos R$ 1 milhão por dia, cotação de pelo menos R$ 1,00, margem EBIT e lucros (trimestre e 12 meses) " +
-        "positivos, patrimônio líquido positivo, dívida líquida/EBITDA até 3 e EBIT recorrente, até 40 aprovadas. " +
-        "A nota (0 a 100, por percentil) pesa EV/EBIT 40%, ROIC 20%, dívida 15%, estabilidade do EBIT 15% e " +
-        "liquidez 10%. As 30 maiores notas formam a carteira, com 3,33% cada; da 31ª à 40ª, reserva. A queda de " +
-        "preço não elimina nem entra na nota: só gera alerta. Rebalanceamento no 1º dia útil de janeiro, abril, " +
-        "julho e outubro."
+    "Como a lista é montada: 1) saem empresas com prejuízo em 12 meses ou no último trimestre, em recuperação " +
+        "judicial (quando o nome indica), bancos, seguradoras e financeiras, varejo (como Magazine Luiza e " +
+        "Americanas) e construção civil; 2) fica uma classe por empresa (a mais líquida), com EV/EBIT e ROIC " +
+        "positivos; 3) a fila vai do menor para o maior EV/EBIT; 4) na ordem da fila, passam as que têm liquidez " +
+        "de pelo menos R$ 1 milhão por dia, cotação de pelo menos R$ 1,00, margem EBIT e patrimônio líquido " +
+        "positivos, dívida líquida/EBITDA até 3 e EBIT recorrente, até 45 aprovadas. A nota (0 a 100, por " +
+        "percentil) pesa EV/EBIT 50%, qualidade financeira 20% (dívida líquida/EBITDA e liquidez corrente), ROIC " +
+        "10%, estabilidade do EBIT 10% e liquidez 10%. A carteira tem 30 ações, com 3,33% cada e no máximo 5 por " +
+        "setor; quem já estava nela só sai se cair abaixo da 45ª posição (faixa de tolerância). A queda de preço " +
+        "não elimina nem entra na nota: só gera alerta. O F-Score (0 a 8) é só informativo e fica completo quando " +
+        "o app tiver guardado o balanço de um ano antes. Rebalanceamento no 1º dia útil de janeiro, abril, julho e " +
+        "outubro."
 
 private fun nomeAlerta(a: AcaoBarataEntity): String? = when (a.alerta) {
     TipoAlerta.QUEDA_PROPRIA.name -> "⚠ queda própria"
@@ -109,7 +112,7 @@ fun AcoesBaratasTela(aoVoltar: () -> Unit, abrirDetalhe: (String) -> Unit, vm: M
         if (reserva.isNotEmpty()) {
             Text("RESERVA", style = EstiloRotulo.copy(color = Cores.Pessego))
             Text(
-                "Entram na carteira se alguma das 30 deixar de passar nos filtros.",
+                "As próximas pela nota. Entram na carteira quando abre uma vaga.",
                 style = MaterialTheme.typography.bodySmall,
                 color = Cores.TextoApagado,
             )
@@ -175,6 +178,9 @@ private fun CartaoAcao(a: AcaoBarataEntity, aoTocar: () -> Unit) {
                 Etiqueta(alerta, if (a.alerta == TipoAlerta.QUEDA_PROPRIA.name) CorAlerta else Cores.TextoApagado)
             }
         }
+        if (a.observacao.isNotBlank()) {
+            Text(a.observacao, style = MaterialTheme.typography.bodySmall, color = Cores.Pessego)
+        }
     }
 }
 
@@ -214,15 +220,39 @@ fun AcaoDetalheTela(ticker: String, aoVoltar: () -> Unit, vm: MercadoViewModel =
 
         CartaoSecao("Nota ${Formatos.numero1(a.nota)} de 100") {
             Text(
-                "Percentil entre as 40 aprovadas: 100 = a melhor delas naquele critério.",
+                "Percentil entre as ${AcoesBaratasCalculo.TAMANHO_APROVADAS} aprovadas: 100 = a melhor delas naquele critério.",
                 style = MaterialTheme.typography.bodySmall,
                 color = Cores.TextoApagado,
             )
-            BarraNota("EV/EBIT (menor é melhor)", a.notaEvEbit, "40%")
-            BarraNota("ROIC", a.notaRoic, "20%")
-            BarraNota("Dívida (caixa líquido é o melhor)", a.notaDivida, "15%")
-            BarraNota("EBIT estável", a.notaEstabilidade, "15%")
+            BarraNota("EV/EBIT (menor é melhor)", a.notaEvEbit, "50%")
+            BarraNota("Qualidade financeira", a.notaQualidade, "20%")
+            BarraNota("ROIC", a.notaRoic, "10%")
+            BarraNota("EBIT estável", a.notaEstabilidade, "10%")
             BarraNota("Liquidez", a.notaLiquidez, "10%")
+            if (a.observacao.isNotBlank()) {
+                Text(a.observacao, style = MaterialTheme.typography.bodySmall, color = Cores.Pessego)
+            }
+        }
+
+        CartaoSecao("F-Score (informativo)") {
+            val pontos = a.fScore
+            val avaliados = a.fScoreAvaliados
+            if (pontos == null || avaliados == null) {
+                Text("Sem dados de balanço para calcular.", style = MaterialTheme.typography.bodySmall, color = Cores.TextoApagado)
+            } else {
+                LinhaValor("Pontos", "$pontos de $avaliados avaliados (máximo 8)", Cores.Laranja)
+                Text(
+                    if (avaliados < 8) {
+                        "Por enquanto só dá para avaliar lucro e EBIT sobre ativo. Os outros 6 critérios comparam " +
+                            "com o balanço de um ano antes, que o app ainda está guardando."
+                    } else {
+                        "Lucro e EBIT/ativo positivos; e, contra um ano antes: EBIT/ativo, endividamento, liquidez " +
+                            "corrente, número de ações, margem bruta e giro do ativo."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Cores.TextoApagado,
+                )
+            }
         }
 
         CartaoSecao("Indicadores") {
