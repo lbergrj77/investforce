@@ -20,7 +20,7 @@ No app do GitHub: repositório → **Actions**. Cada push gera um run. Verde: o 
 
 ## 3. Instalar o APK
 
-1. Repositório → **Releases** → a release mais recente → toque em `InvestForce-<versão>.apk`.
+1. Repositório → **Releases** → a release mais recente → toque em `InvestForce-<versão>-<build>.apk` (ex.: `InvestForce-0.10.0-27.apk`).
 2. Na primeira vez, o Android pede para permitir "instalar apps desconhecidos" para o navegador ou o app do GitHub. Permita.
 3. As próximas versões instalam por cima, mantendo os dados, **desde que a chave de assinatura seja a mesma**.
 

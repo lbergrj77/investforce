@@ -84,7 +84,7 @@ O workflow `.github/workflows/android.yml` (a criar na fase 1) deve:
 3. Rodar `./gradlew testDebugUnitTest assembleRelease`.
 4. Assinar o APK com a chave dos secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD` e `KEY_ALIAS` (a chave é PKCS12, então a senha da chave é a mesma do keystore; o secret `KEY_PASSWORD` não é usado). Se os secrets não existirem, gere um APK debug e avise no resumo do run.
 5. Usar `versionCode = GITHUB_RUN_NUMBER` e `versionName` do `build.gradle.kts`.
-6. No push para a `main`, publicar uma **Release** `v<versionName>-<run_number>` com o APK anexado, nomeado `InvestForce-<versionName>.apk`.
+6. No push para a `main`, publicar uma **Release** `v<versionName>-<run_number>` com o APK anexado, nomeado `InvestForce-<versionName>-<run_number>.apk` (o número do build no nome deixa claro qual versão é cada arquivo).
 
 **A chave de assinatura tem que ser sempre a mesma.** Com uma chave diferente, o Android recusa a atualização e obriga a desinstalar o app. Nunca faça commit de `.jks`, `.keystore` ou senhas.
 

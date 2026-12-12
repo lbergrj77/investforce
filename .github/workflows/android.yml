@@ -80,7 +80,7 @@ jobs:
             APK=$(ls app/build/outputs/apk/debug/*.apk | head -n1)
           fi
           mkdir -p saida
-          cp "$APK" "saida/InvestForce-${{ steps.versao.outputs.nome }}.apk"
+          cp "$APK" "saida/InvestForce-${{ steps.versao.outputs.nome }}-${GITHUB_RUN_NUMBER}.apk"
 
       - name: Resumo do run
         if: always()
