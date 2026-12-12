@@ -267,6 +267,7 @@ fun AcaoDetalheTela(ticker: String, aoVoltar: () -> Unit, vm: MercadoViewModel =
 
         CartaoSecao("Indicadores") {
             LinhaValor("Cotação", Formatos.moeda(a.cotacao))
+            LinhaValor("Dividend yield (12 meses)", TextoMercado.pct(a.dividendYield))
             LinhaValor("EV/EBIT", TextoMercado.multiplo(a.evEbit))
             LinhaValor("ROIC", TextoMercado.pct(a.roic))
             LinhaValor("Dívida líquida/EBITDA", TextoMercado.divida(a.dividaEbitda, a.caixaLiquido))
