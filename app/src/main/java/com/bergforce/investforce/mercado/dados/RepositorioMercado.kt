@@ -96,6 +96,8 @@ class RepositorioMercado(
                     lucro12m = c.lucro12m,
                     liquidezCorrente = c.liquidezCorrente,
                     ebitAnoAnterior = a.ebitAnoAnterior,
+                    dyRecorrente = c.dyRecorrente,
+                    notaDy = n.dy,
                 )
             })
             dao.inserirRadar(r.radar.map { rp ->

@@ -12,7 +12,7 @@ Código: `mercado/` (busca, calendário, banco e tarefa em segundo plano), `acoe
 - Fonte: Fundamentus, com User-Agent de navegador, leitura em ISO-8859-1, vírgula decimal e 0,8 s entre as requisições.
   - `resultado.php`: a bolsa toda (e `resultado.php?setor=N` para os pares de um setor);
   - `detalhes.php?papel=X`: só para as candidatas;
-  - `proventos.php?papel=X&tipo=2`: histórico de proventos, só para o radar.
+  - `proventos.php?papel=X&tipo=2`: histórico de proventos: para o radar e para o DY recorrente das aprovadas nas Ações baratas (cada papel é buscado uma vez só).
 - Resultado gravado no banco do aparelho (Room, `mercado.db`): funciona offline. Ficam as últimas 10 atualizações e o EBIT de cada trimestre dos últimos 2 anos.
 - Notificação: "X entraram, Y saíram, Z alertas ⚠ · Radar: N ações". No Android 13 ou mais novo, a permissão é pedida no primeiro "Atualizar agora".
 
@@ -26,25 +26,26 @@ Código: `mercado/` (busca, calendário, banco e tarefa em segundo plano), `acoe
    - patrimônio líquido > 0;
    - dívida líquida/EBITDA ≤ 3 (caixa líquido passa). EBITDA = valor da firma ÷ (EV/EBITDA);
    - EBIT recorrente: reprova se EBIT do trimestre × 4 > 2 × EBIT de 12 meses.
-5. Nota de 0 a 100 por percentil entre as aprovadas: EV/EBIT 50%; qualidade financeira 20% (média dos percentis de dívida líquida/EBITDA, com caixa líquido = nota cheia, e de liquidez corrente); ROIC 10%; EBIT estável 10%; liquidez 10% (log do volume).
-6. Carteira de 30: primeiro ficam as ações da carteira anterior que estão até a 45ª posição (faixa de tolerância); as vagas restantes vão para as maiores notas. No máximo 5 ações por setor. As 10 seguintes formam a reserva, com o motivo quando ficaram de fora pelo setor ou pela tolerância.
-7. F-Score adaptado de Piotroski (0 a 8), só informativo: lucro e EBIT/ativo positivos e, contra o balanço de um ano antes (guardado no aparelho), EBIT/ativo maior, endividamento menor, liquidez corrente maior, sem emissão de ações, margem bruta maior e giro do ativo maior. O critério de fluxo de caixa do original fica de fora.
-8. Alertas (a queda não elimina e não entra na nota):
+5. DY recorrente das aprovadas: mesmo histórico de proventos do Radar (`proventos.php`), mediana das 5 últimas janelas de 12 meses, sem os extraordinários, ÷ cotação. Sem histórico, conta como zero.
+6. Nota de 0 a 100 por percentil entre as aprovadas: EV/EBIT 35%; DY recorrente 15% (EV/EBIT e DY juntos medem o quanto a ação está barata); qualidade financeira 20% (média dos percentis de dívida líquida/EBITDA, com caixa líquido = nota cheia, e de liquidez corrente); ROIC 10%; EBIT estável 10%; liquidez 10% (log do volume).
+7. Carteira de 30: primeiro ficam as ações da carteira anterior que estão até a 45ª posição (faixa de tolerância); as vagas restantes vão para as maiores notas. No máximo 5 ações por setor. As 10 seguintes formam a reserva, com o motivo quando ficaram de fora pelo setor ou pela tolerância.
+8. F-Score adaptado de Piotroski (0 a 8), só informativo: lucro e EBIT/ativo positivos e, contra o balanço de um ano antes (guardado no aparelho), EBIT/ativo maior, endividamento menor, liquidez corrente maior, sem emissão de ações, margem bruta maior e giro do ativo maior. O critério de fluxo de caixa do original fica de fora.
+9. Alertas (a queda não elimina e não entra na nota):
    - "⚠ queda própria": variação em 12 meses ≤ −25%, 20 p.p. ou mais abaixo da mediana dos pares do setor (até 8 empresas mais líquidas do mesmo setor) e EBIT do trimestre menor que o do mesmo trimestre do ano anterior;
    - o EBIT do ano anterior vem do histórico guardado no aparelho. Enquanto não houver um ano de histórico, compara com a média trimestral dos últimos 12 meses (o motivo do alerta avisa que é aproximação);
    - setor sem pares suficientes: usa a mediana da amostra de ações analisadas na atualização;
    - caso contrário, quem caiu 25% ou mais recebe "queda de mercado/setor".
-9. 🆕 marca quem entrou na carteira em relação à atualização anterior; quem saiu aparece no resumo.
-10. Rebalanceamento: 1º dia útil (calendário da B3) de janeiro, abril, julho e outubro. A tela mostra "DIA DE REBALANCEAMENTO" e a data do próximo.
+10. 🆕 marca quem entrou na carteira em relação à atualização anterior; quem saiu aparece no resumo.
+11. Rebalanceamento: 1º dia útil (calendário da B3) de janeiro, abril, julho e outubro. A tela mostra "DIA DE REBALANCEAMENTO" e a data do próximo.
 
 ## Aba "Considerações" (pente fino)
 
 Segunda aba da tela de Ações baratas. Pega as 15 primeiras da carteira, sem a reserva e sem as que têm "⚠ queda própria", e separa cada uma em três grupos. Calculado na hora a partir do banco (`acoesbaratas/PenteFino.kt`), então os limites podem mudar sem nova busca.
 
-- Pontos fortes: dividend yield de 12 meses ≥ 8%; caixa líquido ou dívida líquida/EBITDA ≤ 1; ROIC ≥ 15%; lucro do trimestre × 4 ≥ lucro de 12 meses; EBIT do trimestre maior que o do mesmo trimestre do ano anterior.
-- Pontos de atenção: dividend yield < 3% (ou sem dado); dívida líquida/EBITDA > 2; lucro do trimestre × 4 acima de 1,4× (possível não recorrente) ou abaixo de 0,6× o lucro de 12 meses; EBIT abaixo do mesmo trimestre do ano anterior (sem histórico: trimestre × 4 abaixo de 0,85× o EBIT de 12 meses); alta de 60% ou mais em 12 meses; "queda de mercado/setor"; liquidez corrente < 1.
+- Pontos fortes: DY recorrente ≥ 8%; caixa líquido ou dívida líquida/EBITDA ≤ 1; ROIC ≥ 15%; lucro do trimestre × 4 ≥ lucro de 12 meses; EBIT do trimestre maior que o do mesmo trimestre do ano anterior.
+- Pontos de atenção: DY recorrente < 3% (ou sem histórico); dívida líquida/EBITDA > 2; lucro do trimestre × 4 acima de 1,4× (possível não recorrente) ou abaixo de 0,6× o lucro de 12 meses; EBIT abaixo do mesmo trimestre do ano anterior (sem histórico: trimestre × 4 abaixo de 0,85× o EBIT de 12 meses); alta de 60% ou mais em 12 meses; "queda de mercado/setor"; liquidez corrente < 1.
 - Grupos: "Destaques" (2 ou mais pontos fortes e nenhum de atenção), "Mais pontos de atenção" (dívida > 2 ou 2 ou mais pontos de atenção) e "Com ressalvas" (o resto). Ordem: grupo e depois posição na carteira.
-- Etiqueta 💰 (cartões da carteira, da reserva e das considerações): DY de 12 meses ≥ 8%, com o preço efetivo = cotação × (1 − DY), que é a cotação menos os dividendos de 12 meses se eles se repetirem. O detalhe mostra esse preço para qualquer DY. É só indicação: não muda a nota nem a carteira.
+- Etiqueta 💰 (cartões da carteira, da reserva e das considerações): DY recorrente ≥ 8%, com o preço efetivo = cotação × (1 − DY recorrente), a cotação menos um ano de dividendos recorrentes. O detalhe mostra esse preço para qualquer DY, além do DY dos últimos 12 meses.
 - Opiniões de bancos e corretoras não entram (o app não tem essa fonte); o rodapé lembra de conferir as notícias.
 
 ## Ferramenta 2: Radar de dividendos

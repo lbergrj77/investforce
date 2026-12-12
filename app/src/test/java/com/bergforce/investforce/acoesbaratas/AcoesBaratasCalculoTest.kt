@@ -113,24 +113,26 @@ class AcoesBaratasCalculoTest {
 
     @Test
     fun notaPorPercentil() {
-        val a = candidata("AAAA3", ordem = 0, evEbit = 3.0, roic = 30.0, divida = -0.5, caixa = true, ebit3m = 25.0, liquidez = 1e8)
-        val b = candidata("BBBB3", ordem = 1, evEbit = 5.0, roic = 20.0, divida = 1.0, ebit3m = 30.0, liquidez = 1e7)
-        val c = candidata("CCCC3", ordem = 2, evEbit = 4.0, roic = 10.0, divida = 2.0, ebit3m = 20.0, liquidez = 1e6)
+        val a = candidata("AAAA3", ordem = 0, evEbit = 3.0, roic = 30.0, divida = -0.5, caixa = true, ebit3m = 25.0, liquidez = 1e8, dy = 10.0)
+        val b = candidata("BBBB3", ordem = 1, evEbit = 5.0, roic = 20.0, divida = 1.0, ebit3m = 30.0, liquidez = 1e7, dy = 5.0)
+        val c = candidata("CCCC3", ordem = 2, evEbit = 4.0, roic = 10.0, divida = 2.0, ebit3m = 20.0, liquidez = 1e6, dy = null)
         val p = AcoesBaratasCalculo.pontuar(listOf(c, b, a))
         // A é a melhor em tudo: 100
-        assertEquals(listOf("AAAA3", "CCCC3", "BBBB3"), p.map { it.candidata.ticker })
+        assertEquals(listOf("AAAA3", "BBBB3", "CCCC3"), p.map { it.candidata.ticker })
         assertEquals(listOf(1, 2, 3), p.map { it.posicao })
         assertEquals(100.0, p[0].notas.final, 1e-9)
-        // C: só o EV/EBIT (50) conta: 50 × 50% = 25
-        assertEquals(25.0, p[1].notas.final, 1e-9)
-        // B: EV/EBIT 0, qualidade 50, ROIC 50, EBIT estável 0 (empata com C), liquidez 50 → 10 + 5 + 5 = 20
-        val nb = p[2].notas
+        // B: EV/EBIT 0, DY 50, qualidade 50, ROIC 50, EBIT estável 0 (empata com C), liquidez 50 → 7,5 + 10 + 5 + 5 = 27,5
+        val nb = p[1].notas
         assertEquals(0.0, nb.evEbit, 1e-9)
+        assertEquals(50.0, nb.dy, 1e-9)
         assertEquals(50.0, nb.qualidade, 1e-9)
         assertEquals(50.0, nb.roic, 1e-9)
         assertEquals(0.0, nb.estabilidade, 1e-9)
         assertEquals(50.0, nb.liquidez, 1e-9)
-        assertEquals(20.0, nb.final, 1e-9)
+        assertEquals(27.5, nb.final, 1e-9)
+        // C: só o EV/EBIT (50) conta; sem histórico de proventos o DY vale zero: 50 × 35% = 17,5
+        assertEquals(0.0, p[2].notas.dy, 1e-9)
+        assertEquals(17.5, p[2].notas.final, 1e-9)
     }
 
     @Test
@@ -160,7 +162,7 @@ class AcoesBaratasCalculoTest {
     fun pesosSomamCemEReservaDepoisDaTrigesima() {
         assertEquals(
             1.0,
-            AcoesBaratasCalculo.PESO_EV_EBIT + AcoesBaratasCalculo.PESO_ROIC + AcoesBaratasCalculo.PESO_QUALIDADE +
+            AcoesBaratasCalculo.PESO_EV_EBIT + AcoesBaratasCalculo.PESO_DY + AcoesBaratasCalculo.PESO_ROIC + AcoesBaratasCalculo.PESO_QUALIDADE +
                 AcoesBaratasCalculo.PESO_ESTABILIDADE + AcoesBaratasCalculo.PESO_LIQUIDEZ,
             1e-12,
         )
@@ -358,6 +360,7 @@ class AcoesBaratasCalculoTest {
             variacao: Double? = -5.0,
             setor: String = "Setor $ticker",
             liquidezCorrente: Double? = null,
+            dy: Double? = null,
         ) = Candidata(
             ticker = ticker,
             empresa = "Empresa $ticker",
@@ -376,6 +379,7 @@ class AcoesBaratasCalculoTest {
             variacao12m = variacao,
             dataBalanco = LocalDate.of(2026, 9, 30),
             liquidezCorrente = liquidezCorrente,
+            dyRecorrente = dy,
         )
 
         val NOTAS = Notas(50.0, 50.0, 50.0, 50.0, 50.0)

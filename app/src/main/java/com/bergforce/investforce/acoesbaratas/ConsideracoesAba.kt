@@ -41,13 +41,14 @@ import com.bergforce.investforce.util.Formatos
 
 private const val EXPLICACAO_CONSIDERACOES =
     "Considerações: as ${PenteFino.QUANTIDADE} primeiras da carteira, sem as que têm \"⚠ queda própria\". " +
-        "Pontos fortes: dividend yield de ${PenteFino.DY_ALTO.toInt()}% ou mais, caixa líquido ou dívida líquida até " +
+        "Pontos fortes: DY recorrente de ${PenteFino.DY_ALTO.toInt()}% ou mais, caixa líquido ou dívida líquida até " +
         "1x o EBITDA, ROIC de ${PenteFino.ROIC_ALTO.toInt()}% ou mais, lucro do trimestre no ritmo dos 12 meses e EBIT " +
-        "acima do mesmo trimestre do ano anterior. Pontos de atenção: dividend yield abaixo de " +
+        "acima do mesmo trimestre do ano anterior. Pontos de atenção: DY recorrente abaixo de " +
         "${PenteFino.DY_BAIXO.toInt()}%, dívida acima de 2x o EBITDA, lucro do trimestre acima de 1,4x ou abaixo de " +
         "0,6x a média de 12 meses, EBIT em queda, alta de ${PenteFino.ALTA_FORTE.toInt()}% ou mais em 12 meses, queda " +
-        "junto com o setor e liquidez corrente abaixo de 1. A etiqueta 💰 marca DY de ${PenteFino.DY_ALTO.toInt()}% ou mais " +
-        "e mostra o preço efetivo: a cotação menos os dividendos de 12 meses, se eles se repetirem. Enquanto o aparelho não guarda um ano de histórico, o EBIT " +
+        "junto com o setor e liquidez corrente abaixo de 1. DY recorrente = mediana dos proventos por ação dos " +
+        "últimos 5 anos, sem os extraordinários, ÷ cotação. A etiqueta 💰 marca DY recorrente de " +
+        "${PenteFino.DY_ALTO.toInt()}% ou mais e mostra o preço efetivo: a cotação menos um ano desses dividendos. Enquanto o aparelho não guarda um ano de histórico, o EBIT " +
         "é comparado com a média de 12 meses. As opiniões de bancos e corretoras não entram: confira as notícias antes " +
         "de decidir."
 
@@ -85,12 +86,12 @@ fun Abas(titulos: List<String>, selecionada: Int, aoSelecionar: (Int) -> Unit) {
     }
 }
 
-/** Etiqueta para DY de 8% ou mais: o preço efetivo depois de 12 meses de dividendos. */
+/** Etiqueta para DY recorrente de 8% ou mais: o preço efetivo depois de um ano de dividendos. */
 @Composable
 fun EtiquetaDividendos(a: AcaoBarataEntity) {
-    if (!PenteFino.dyAlto(a.dividendYield)) return
-    val efetivo = PenteFino.precoMenosDividendos(a.cotacao, a.dividendYield) ?: return
-    Etiqueta("💰 DY ${TextoMercado.pct(a.dividendYield)} · efetivo ${Formatos.moeda(efetivo)}", CorPositivo)
+    if (!PenteFino.dyAlto(a.dyRecorrente)) return
+    val efetivo = PenteFino.precoMenosDividendos(a.cotacao, a.dyRecorrente) ?: return
+    Etiqueta("💰 DY rec. ${TextoMercado.pct(a.dyRecorrente)} · efetivo ${Formatos.moeda(efetivo)}", CorPositivo)
 }
 
 fun AcaoBarataEntity.paraPenteFino(): DadosPenteFino = DadosPenteFino(
@@ -98,7 +99,7 @@ fun AcaoBarataEntity.paraPenteFino(): DadosPenteFino = DadosPenteFino(
     posicao = posicao,
     reserva = reserva,
     alerta = runCatching { TipoAlerta.valueOf(alerta) }.getOrDefault(TipoAlerta.NENHUM),
-    dividendYield = dividendYield,
+    dividendYield = dyRecorrente,
     dividaEbitda = dividaEbitda,
     caixaLiquido = caixaLiquido,
     roic = roic,
@@ -121,7 +122,7 @@ private fun corClasse(c: ClassePenteFino): Color = when (c) {
 fun ConsideracoesAba(lista: List<AcaoBarataEntity>, abrirDetalhe: (String) -> Unit) {
     val porTicker = lista.associateBy { it.ticker }
     val avaliacoes = PenteFino.executar(lista.map { it.paraPenteFino() })
-    val semDados = lista.none { it.dividendYield != null || it.lucro12m != null }
+    val semDados = lista.none { it.dyRecorrente != null || it.lucro12m != null }
 
     CartaoSecao("Considerações") {
         val excluidas = lista.count { !it.reserva && it.alerta == TipoAlerta.QUEDA_PROPRIA.name }
@@ -175,7 +176,7 @@ private fun CartaoConsideracao(a: AcaoBarataEntity, av: AvaliacaoPenteFino, aoTo
             Text(av.classe.titulo, style = EstiloRotulo.copy(fontSize = 10.sp, color = corClasse(av.classe)))
         }
         LinhaIndicadores {
-            Indicador("DY 12m", TextoMercado.pct(a.dividendYield))
+            Indicador("DY rec.", TextoMercado.pct(a.dyRecorrente))
             Indicador("Dív/EBITDA", TextoMercado.divida(a.dividaEbitda, a.caixaLiquido))
             Indicador("ROIC", TextoMercado.pct(a.roic))
             Indicador("12 meses", TextoMercado.pct(a.variacao12m, sinal = true), if ((a.variacao12m ?: 0.0) < 0) CorNegativo else Cores.Texto)

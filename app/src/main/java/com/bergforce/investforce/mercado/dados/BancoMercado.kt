@@ -73,6 +73,9 @@ data class AcaoBarataEntity(
     val lucro12m: Double? = null,
     val liquidezCorrente: Double? = null,
     val ebitAnoAnterior: Double? = null,
+    /** DY recorrente em % (5 anos, sem extraordinários) e a nota dele. */
+    val dyRecorrente: Double? = null,
+    val notaDy: Double = 0.0,
 )
 
 /** Ação com os fundamentos ok no Radar de dividendos (o piso de DY é aplicado na tela). */
@@ -218,7 +221,8 @@ const val ATUALIZACOES_GUARDADAS = 10
     // v2: nota do Radar, payout, crescimento e constância dos dividendos, alertas e setor perene
     // v3: Ações baratas com qualidade financeira, observação, F-Score e histórico de fundamentos
     // v4: dados do pente fino (dividend yield, lucros, liquidez corrente, EBIT do ano anterior)
-    version = 4,
+    // v5: DY recorrente na nota das Ações baratas
+    version = 5,
     exportSchema = false,
 )
 abstract class BancoMercado : RoomDatabase() {

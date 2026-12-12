@@ -54,7 +54,14 @@ class AtualizadorMercado(
     private val progresso: suspend (String) -> Unit = {},
 ) {
     private val cacheDetalhes = mutableMapOf<String, Detalhes?>()
+    private val cacheProventos = mutableMapOf<String, List<Provento>>()
     private var requisicoes = 0
+
+    private suspend fun proventos(ticker: String): List<Provento> =
+        cacheProventos[ticker] ?: run {
+            requisicoes++
+            fonte.proventos(ticker).also { cacheProventos[ticker] = it }
+        }
 
     private suspend fun detalhes(ticker: String): Detalhes? =
         if (cacheDetalhes.containsKey(ticker)) cacheDetalhes[ticker]
@@ -85,7 +92,13 @@ class AtualizadorMercado(
             if (AcoesBaratasCalculo.filtroDetalhes(d) != null) continue
             aprovadas += AcoesBaratasCalculo.candidata(f, ordem, d)
         }
-        val pontuadas = AcoesBaratasCalculo.montarCarteira(AcoesBaratasCalculo.pontuar(aprovadas), carteiraAnterior)
+        // DY recorrente das aprovadas: mesmo histórico de proventos do Radar (5 anos, sem extraordinários)
+        val comDy = aprovadas.mapIndexed { i, c ->
+            progresso("Ações baratas: dividendos de ${c.ticker} (${i + 1}/${aprovadas.size})")
+            val h = runCatching { RadarCalculo.historico(proventos(c.ticker), hoje) }.getOrNull()
+            c.copy(dyRecorrente = h?.let { if (c.cotacao > 0) it.medianaCincoAnos / c.cotacao * 100 else null })
+        }
+        val pontuadas = AcoesBaratasCalculo.montarCarteira(AcoesBaratasCalculo.pontuar(comDy), carteiraAnterior)
 
         // ---------------- Ferramenta 2: radar de dividendos
         val universoRadar = Indicadores.umaClassePorEmpresa(tabela).filter { RadarCalculo.filtroTabela(it) == null }
@@ -94,9 +107,7 @@ class AtualizadorMercado(
             progresso("Radar de dividendos: analisando ${l.ticker} (${i + 1}/${universoRadar.size})")
             val d = detalhes(l.ticker) ?: continue
             if (RadarCalculo.filtroDetalhes(d, l) != null) continue
-            requisicoes++
-            val proventos = fonte.proventos(l.ticker)
-            RadarCalculo.avaliar(l, d, proventos, hoje)?.let { radar += it }
+            RadarCalculo.avaliar(l, d, proventos(l.ticker), hoje)?.let { radar += it }
         }
 
         // ---------------- Alertas de queda (precisam dos pares do setor)

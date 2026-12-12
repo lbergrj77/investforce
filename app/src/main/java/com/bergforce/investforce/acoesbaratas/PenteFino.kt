@@ -8,7 +8,7 @@ data class DadosPenteFino(
     val posicao: Int,
     val reserva: Boolean,
     val alerta: TipoAlerta,
-    /** Dividend yield de 12 meses, em %. */
+    /** DY recorrente em % (5 anos de proventos, sem extraordinários). */
     val dividendYield: Double?,
     val dividaEbitda: Double,
     val caixaLiquido: Boolean,
@@ -71,13 +71,13 @@ object PenteFino {
     const val ALTA_FORTE = 60.0
 
     /**
-     * Cotação menos os dividendos dos últimos 12 meses, por ação, supondo que eles se repitam.
+     * Cotação menos um ano de dividendos recorrentes, por ação, supondo que eles se repitam.
      * Mostra quanto os dividendos "barateiam" a ação para quem fica com ela por um ano. null sem DY.
      */
     fun precoMenosDividendos(cotacao: Double, dividendYield: Double?): Double? =
         dividendYield?.takeIf { it > 0 && cotacao > 0 }?.let { cotacao * (1 - it / 100) }
 
-    /** DY alto o bastante para a ação ganhar a etiqueta "dividendos barateiam". */
+    /** DY recorrente alto o bastante para a ação ganhar a etiqueta 💰. */
     fun dyAlto(dividendYield: Double?): Boolean = (dividendYield ?: 0.0) >= DY_ALTO
 
     /** Carteira em ordem de posição, sem a reserva e sem queda própria, até [QUANTIDADE]. */
@@ -97,8 +97,8 @@ object PenteFino {
         // Dividendos
         val dy = d.dividendYield
         when {
-            dy != null && dy >= DY_ALTO -> fortes += "Dividend yield de ${pct(dy)} em 12 meses"
-            dy == null || dy < DY_BAIXO -> atencao += "Paga pouco dividendo (${if (dy == null) "sem dado" else pct(dy)} em 12 meses)"
+            dy != null && dy >= DY_ALTO -> fortes += "DY recorrente de ${pct(dy)}"
+            dy == null || dy < DY_BAIXO -> atencao += "Paga pouco dividendo recorrente (${if (dy == null) "sem histórico" else pct(dy)})"
         }
 
         // Dívida

@@ -51,7 +51,8 @@ private const val EXPLICACAO =
         "positivos; 3) a fila vai do menor para o maior EV/EBIT; 4) na ordem da fila, passam as que têm liquidez " +
         "de pelo menos R$ 1 milhão por dia, cotação de pelo menos R$ 1,00, margem EBIT e patrimônio líquido " +
         "positivos, dívida líquida/EBITDA até 3 e EBIT recorrente, até 45 aprovadas. A nota (0 a 100, por " +
-        "percentil) pesa EV/EBIT 50%, qualidade financeira 20% (dívida líquida/EBITDA e liquidez corrente), ROIC " +
+        "percentil) pesa EV/EBIT 35%, DY recorrente 15% (mediana dos proventos de 5 anos, sem os extraordinários, ÷ " +
+        "cotação; sem histórico conta como zero), qualidade financeira 20% (dívida líquida/EBITDA e liquidez corrente), ROIC " +
         "10%, estabilidade do EBIT 10% e liquidez 10%. A carteira tem 30 ações, com 3,33% cada e no máximo 5 por " +
         "setor; quem já estava nela só sai se cair abaixo da 45ª posição (faixa de tolerância). A queda de preço " +
         "não elimina nem entra na nota: só gera alerta. O F-Score (0 a 8) é só informativo e fica completo quando " +
@@ -179,7 +180,7 @@ private fun CartaoAcao(a: AcaoBarataEntity, aoTocar: () -> Unit) {
         }
         LinhaIndicadores {
             Indicador("EV/EBIT", TextoMercado.multiplo(a.evEbit))
-            Indicador("DY 12m", TextoMercado.pct(a.dividendYield))
+            Indicador("DY rec.", TextoMercado.pct(a.dyRecorrente))
             Indicador("ROIC", TextoMercado.pct(a.roic))
             Indicador("Dív/EBITDA", TextoMercado.divida(a.dividaEbitda, a.caixaLiquido))
             Indicador("12 meses", TextoMercado.pct(a.variacao12m, sinal = true), if ((a.variacao12m ?: 0.0) < 0) CorNegativo else Cores.Texto)
@@ -236,7 +237,8 @@ fun AcaoDetalheTela(ticker: String, aoVoltar: () -> Unit, vm: MercadoViewModel =
                 style = MaterialTheme.typography.bodySmall,
                 color = Cores.TextoApagado,
             )
-            BarraNota("EV/EBIT (menor é melhor)", a.notaEvEbit, "50%")
+            BarraNota("EV/EBIT (menor é melhor)", a.notaEvEbit, "35%")
+            BarraNota("DY recorrente", a.notaDy, "15%")
             BarraNota("Qualidade financeira", a.notaQualidade, "20%")
             BarraNota("ROIC", a.notaRoic, "10%")
             BarraNota("EBIT estável", a.notaEstabilidade, "10%")
@@ -269,11 +271,12 @@ fun AcaoDetalheTela(ticker: String, aoVoltar: () -> Unit, vm: MercadoViewModel =
 
         CartaoSecao("Indicadores") {
             LinhaValor("Cotação", Formatos.moeda(a.cotacao))
-            LinhaValor("Dividend yield (12 meses)", TextoMercado.pct(a.dividendYield), if (PenteFino.dyAlto(a.dividendYield)) CorPositivo else Cores.Texto)
-            PenteFino.precoMenosDividendos(a.cotacao, a.dividendYield)?.let { efetivo ->
-                LinhaValor("Preço menos 12 meses de dividendos", Formatos.moeda(efetivo), if (PenteFino.dyAlto(a.dividendYield)) CorPositivo else Cores.Texto)
+            LinhaValor("DY recorrente (5 anos)", TextoMercado.pct(a.dyRecorrente), if (PenteFino.dyAlto(a.dyRecorrente)) CorPositivo else Cores.Texto)
+            LinhaValor("DY dos últimos 12 meses", TextoMercado.pct(a.dividendYield))
+            PenteFino.precoMenosDividendos(a.cotacao, a.dyRecorrente)?.let { efetivo ->
+                LinhaValor("Preço menos 1 ano de dividendos", Formatos.moeda(efetivo), if (PenteFino.dyAlto(a.dyRecorrente)) CorPositivo else Cores.Texto)
                 Text(
-                    "Se os dividendos dos últimos 12 meses se repetirem, quem compra hoje e fica um ano recebe " +
+                    "Se o dividendo recorrente se repetir, quem compra hoje e fica um ano recebe " +
                         "${Formatos.moeda(a.cotacao - efetivo)} por ação. É como pagar ${Formatos.moeda(efetivo)}, " +
                         "mesmo que venda depois. Dividendo passado não garante o futuro.",
                     style = MaterialTheme.typography.bodySmall,

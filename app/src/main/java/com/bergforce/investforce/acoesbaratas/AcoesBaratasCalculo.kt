@@ -37,6 +37,11 @@ data class Candidata(
     val dividendYield: Double? = null,
     val lucro3m: Double? = null,
     val lucro12m: Double? = null,
+    /**
+     * DY recorrente em %: mediana dos proventos por ação das últimas 5 janelas de 12 meses,
+     * sem os extraordinários, ÷ cotação. null quando não há histórico.
+     */
+    val dyRecorrente: Double? = null,
 )
 
 /** Notas parciais de 0 a 100 e a nota final ponderada. */
@@ -47,9 +52,12 @@ data class Notas(
     val roic: Double,
     val estabilidade: Double,
     val liquidez: Double,
+    /** DY recorrente (dividendos de 5 anos, sem extraordinários). */
+    val dy: Double = 0.0,
 ) {
     val final: Double
-        get() = evEbit * AcoesBaratasCalculo.PESO_EV_EBIT + qualidade * AcoesBaratasCalculo.PESO_QUALIDADE +
+        get() = evEbit * AcoesBaratasCalculo.PESO_EV_EBIT + dy * AcoesBaratasCalculo.PESO_DY +
+            qualidade * AcoesBaratasCalculo.PESO_QUALIDADE +
             roic * AcoesBaratasCalculo.PESO_ROIC + estabilidade * AcoesBaratasCalculo.PESO_ESTABILIDADE +
             liquidez * AcoesBaratasCalculo.PESO_LIQUIDEZ
 }
@@ -102,7 +110,9 @@ object AcoesBaratasCalculo {
     /** EBIT do trimestre × 4 acima deste múltiplo do EBIT de 12 meses reprova (não recorrente). */
     const val LIMITE_EBIT_ANUALIZADO = 2.0
 
-    const val PESO_EV_EBIT = 0.50
+    /** Barateza = EV/EBIT (35%) + DY recorrente (15%): os dividendos também barateiam a ação. */
+    const val PESO_EV_EBIT = 0.35
+    const val PESO_DY = 0.15
     const val PESO_QUALIDADE = 0.20
     const val PESO_ROIC = 0.10
     const val PESO_ESTABILIDADE = 0.10
@@ -211,7 +221,8 @@ object AcoesBaratasCalculo {
     // ---------------------------------------------------------------- nota
 
     /**
-     * Nota de 0 a 100 por percentil entre as aprovadas: EV/EBIT 50% (menor é melhor), qualidade
+     * Nota de 0 a 100 por percentil entre as aprovadas: EV/EBIT 35% (menor é melhor), DY recorrente
+     * 15% (sem histórico de proventos conta como zero), qualidade
      * financeira 20% (média dos percentis de dívida líquida/EBITDA, com caixa líquido = nota cheia,
      * e de liquidez corrente), ROIC 10%, EBIT estável 10% e liquidez 10%.
      * Devolve da maior para a menor nota, com a posição.
@@ -220,6 +231,7 @@ object AcoesBaratasCalculo {
         if (aprovadas.isEmpty()) return emptyList()
         val pEv = Indicadores.percentis(aprovadas.map { it.evEbit }, maiorMelhor = false)
         val pRoic = Indicadores.percentis(aprovadas.map { it.roic }, maiorMelhor = true)
+        val pDy = Indicadores.percentis(aprovadas.map { it.dyRecorrente ?: 0.0 }, maiorMelhor = true)
         val pDiv = Indicadores.percentis(aprovadas.map { if (it.caixaLiquido) -1.0 else it.dividaEbitda }, maiorMelhor = false)
             .mapIndexed { i, p -> if (aprovadas[i].caixaLiquido) 1.0 else p }
         // Liquidez corrente: percentil só entre quem tem o dado
@@ -236,6 +248,7 @@ object AcoesBaratasCalculo {
                 roic = pRoic[i] * 100,
                 estabilidade = pEst[i] * 100,
                 liquidez = pLiq[i] * 100,
+                dy = pDy[i] * 100,
             )
         }
         return comNotas
