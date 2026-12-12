@@ -100,4 +100,13 @@ class PenteFinoTest {
         )
         assertEquals(listOf("BOA3", "MEIO3", "RUIM3"), r.map { it.dados.ticker })
     }
+
+    @Test
+    fun precoMenosDividendos() {
+        assertEquals(13.8, PenteFino.precoMenosDividendos(15.0, 8.0)!!, 1e-9)
+        assertEquals(null, PenteFino.precoMenosDividendos(15.0, null))
+        assertEquals(null, PenteFino.precoMenosDividendos(15.0, 0.0))
+        assertTrue(PenteFino.dyAlto(8.0))
+        assertTrue(!PenteFino.dyAlto(7.9) && !PenteFino.dyAlto(null))
+    }
 }

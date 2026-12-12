@@ -184,6 +184,7 @@ private fun CartaoAcao(a: AcaoBarataEntity, aoTocar: () -> Unit) {
             Indicador("Dív/EBITDA", TextoMercado.divida(a.dividaEbitda, a.caixaLiquido))
             Indicador("12 meses", TextoMercado.pct(a.variacao12m, sinal = true), if ((a.variacao12m ?: 0.0) < 0) CorNegativo else Cores.Texto)
         }
+        EtiquetaDividendos(a)
         if (alerta != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                 Etiqueta(alerta, if (a.alerta == TipoAlerta.QUEDA_PROPRIA.name) CorAlerta else Cores.TextoApagado)
@@ -268,7 +269,17 @@ fun AcaoDetalheTela(ticker: String, aoVoltar: () -> Unit, vm: MercadoViewModel =
 
         CartaoSecao("Indicadores") {
             LinhaValor("Cotação", Formatos.moeda(a.cotacao))
-            LinhaValor("Dividend yield (12 meses)", TextoMercado.pct(a.dividendYield))
+            LinhaValor("Dividend yield (12 meses)", TextoMercado.pct(a.dividendYield), if (PenteFino.dyAlto(a.dividendYield)) CorPositivo else Cores.Texto)
+            PenteFino.precoMenosDividendos(a.cotacao, a.dividendYield)?.let { efetivo ->
+                LinhaValor("Preço menos 12 meses de dividendos", Formatos.moeda(efetivo), if (PenteFino.dyAlto(a.dividendYield)) CorPositivo else Cores.Texto)
+                Text(
+                    "Se os dividendos dos últimos 12 meses se repetirem, quem compra hoje e fica um ano recebe " +
+                        "${Formatos.moeda(a.cotacao - efetivo)} por ação. É como pagar ${Formatos.moeda(efetivo)}, " +
+                        "mesmo que venda depois. Dividendo passado não garante o futuro.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Cores.TextoApagado,
+                )
+            }
             LinhaValor("EV/EBIT", TextoMercado.multiplo(a.evEbit))
             LinhaValor("ROIC", TextoMercado.pct(a.roic))
             LinhaValor("Dívida líquida/EBITDA", TextoMercado.divida(a.dividaEbitda, a.caixaLiquido))

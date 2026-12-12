@@ -70,6 +70,16 @@ object PenteFino {
     /** Alta em 12 meses (em %) a partir da qual parte do desconto pode já estar no preço. */
     const val ALTA_FORTE = 60.0
 
+    /**
+     * Cotação menos os dividendos dos últimos 12 meses, por ação, supondo que eles se repitam.
+     * Mostra quanto os dividendos "barateiam" a ação para quem fica com ela por um ano. null sem DY.
+     */
+    fun precoMenosDividendos(cotacao: Double, dividendYield: Double?): Double? =
+        dividendYield?.takeIf { it > 0 && cotacao > 0 }?.let { cotacao * (1 - it / 100) }
+
+    /** DY alto o bastante para a ação ganhar a etiqueta "dividendos barateiam". */
+    fun dyAlto(dividendYield: Double?): Boolean = (dividendYield ?: 0.0) >= DY_ALTO
+
     /** Carteira em ordem de posição, sem a reserva e sem queda própria, até [QUANTIDADE]. */
     fun selecionar(lista: List<DadosPenteFino>): List<DadosPenteFino> =
         lista.filter { !it.reserva && it.alerta != TipoAlerta.QUEDA_PROPRIA }

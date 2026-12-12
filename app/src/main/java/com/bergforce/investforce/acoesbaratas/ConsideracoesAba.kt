@@ -27,6 +27,7 @@ import com.bergforce.investforce.mercado.CartaoItem
 import com.bergforce.investforce.mercado.CorAlerta
 import com.bergforce.investforce.mercado.CorNegativo
 import com.bergforce.investforce.mercado.CorPositivo
+import com.bergforce.investforce.mercado.Etiqueta
 import com.bergforce.investforce.mercado.Indicador
 import com.bergforce.investforce.mercado.LinhaIndicadores
 import com.bergforce.investforce.mercado.RodapeInformativo
@@ -36,6 +37,7 @@ import com.bergforce.investforce.ui.componentes.CartaoSecao
 import com.bergforce.investforce.ui.theme.Cores
 import com.bergforce.investforce.ui.theme.EstiloRotulo
 import com.bergforce.investforce.ui.theme.Inter
+import com.bergforce.investforce.util.Formatos
 
 private const val EXPLICACAO_CONSIDERACOES =
     "Considerações: as ${PenteFino.QUANTIDADE} primeiras da carteira, sem as que têm \"⚠ queda própria\". " +
@@ -44,7 +46,8 @@ private const val EXPLICACAO_CONSIDERACOES =
         "acima do mesmo trimestre do ano anterior. Pontos de atenção: dividend yield abaixo de " +
         "${PenteFino.DY_BAIXO.toInt()}%, dívida acima de 2x o EBITDA, lucro do trimestre acima de 1,4x ou abaixo de " +
         "0,6x a média de 12 meses, EBIT em queda, alta de ${PenteFino.ALTA_FORTE.toInt()}% ou mais em 12 meses, queda " +
-        "junto com o setor e liquidez corrente abaixo de 1. Enquanto o aparelho não guarda um ano de histórico, o EBIT " +
+        "junto com o setor e liquidez corrente abaixo de 1. A etiqueta 💰 marca DY de ${PenteFino.DY_ALTO.toInt()}% ou mais " +
+        "e mostra o preço efetivo: a cotação menos os dividendos de 12 meses, se eles se repetirem. Enquanto o aparelho não guarda um ano de histórico, o EBIT " +
         "é comparado com a média de 12 meses. As opiniões de bancos e corretoras não entram: confira as notícias antes " +
         "de decidir."
 
@@ -80,6 +83,14 @@ fun Abas(titulos: List<String>, selecionada: Int, aoSelecionar: (Int) -> Unit) {
             }
         }
     }
+}
+
+/** Etiqueta para DY de 8% ou mais: o preço efetivo depois de 12 meses de dividendos. */
+@Composable
+fun EtiquetaDividendos(a: AcaoBarataEntity) {
+    if (!PenteFino.dyAlto(a.dividendYield)) return
+    val efetivo = PenteFino.precoMenosDividendos(a.cotacao, a.dividendYield) ?: return
+    Etiqueta("💰 DY ${TextoMercado.pct(a.dividendYield)} · efetivo ${Formatos.moeda(efetivo)}", CorPositivo)
 }
 
 fun AcaoBarataEntity.paraPenteFino(): DadosPenteFino = DadosPenteFino(
@@ -169,6 +180,7 @@ private fun CartaoConsideracao(a: AcaoBarataEntity, av: AvaliacaoPenteFino, aoTo
             Indicador("ROIC", TextoMercado.pct(a.roic))
             Indicador("12 meses", TextoMercado.pct(a.variacao12m, sinal = true), if ((a.variacao12m ?: 0.0) < 0) CorNegativo else Cores.Texto)
         }
+        EtiquetaDividendos(a)
         av.pontosFortes.forEach { Text("+ $it", style = MaterialTheme.typography.bodySmall, color = CorPositivo) }
         av.pontosAtencao.forEach { Text("! $it", style = MaterialTheme.typography.bodySmall, color = CorAlerta) }
     }
