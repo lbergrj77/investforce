@@ -179,6 +179,7 @@ private fun CartaoAcao(a: AcaoBarataEntity, aoTocar: () -> Unit) {
         }
         LinhaIndicadores {
             Indicador("EV/EBIT", TextoMercado.multiplo(a.evEbit))
+            Indicador("DY 12m", TextoMercado.pct(a.dividendYield))
             Indicador("ROIC", TextoMercado.pct(a.roic))
             Indicador("Dív/EBITDA", TextoMercado.divida(a.dividaEbitda, a.caixaLiquido))
             Indicador("12 meses", TextoMercado.pct(a.variacao12m, sinal = true), if ((a.variacao12m ?: 0.0) < 0) CorNegativo else Cores.Texto)
