@@ -91,6 +91,11 @@ class RepositorioMercado(
                     observacao = a.pontuada.observacao,
                     fScore = a.fScore?.pontos,
                     fScoreAvaliados = a.fScore?.avaliados,
+                    dividendYield = c.dividendYield,
+                    lucro3m = c.lucro3m,
+                    lucro12m = c.lucro12m,
+                    liquidezCorrente = c.liquidezCorrente,
+                    ebitAnoAnterior = a.ebitAnoAnterior,
                 )
             })
             dao.inserirRadar(r.radar.map { rp ->

@@ -18,7 +18,14 @@ interface FonteMercado {
 }
 
 /** Ação da carteira (ou da reserva) com alerta, marca de novidade e F-Score (informativo). */
-data class AcaoFinal(val pontuada: Pontuada, val alerta: Alerta, val nova: Boolean, val fScore: ResultadoFScore? = null)
+data class AcaoFinal(
+    val pontuada: Pontuada,
+    val alerta: Alerta,
+    val nova: Boolean,
+    val fScore: ResultadoFScore? = null,
+    /** EBIT do mesmo trimestre do ano anterior (histórico do aparelho), para o pente fino. */
+    val ebitAnoAnterior: Double? = null,
+)
 
 /** EBIT de um trimestre, guardado para comparar com o mesmo trimestre do ano seguinte. */
 data class EbitTrimestre(val ticker: String, val dataBalanco: LocalDate, val ebit: Double)
@@ -99,22 +106,22 @@ class AtualizadorMercado(
         val acoes = pontuadas.map { p ->
             val c = p.candidata
             val caiu = (c.variacao12m ?: 0.0) <= AcoesBaratasCalculo.QUEDA_ALERTA
+            val anoAnterior = c.dataBalanco?.let { ebitAnoAnterior(c.ticker, it.minusYears(1)) }
             val alerta = if (!caiu) Alerta.NENHUM else {
                 val (mediana, descricao) = c.setorId?.let { id -> medianaPorSetor.getOrPut(id) { medianaDosPares(id, c) } }
                     ?.takeIf { it.first != null }
                     ?: (amostraBolsa to "amostra da bolsa, setor sem pares suficientes")
-                val anoAnterior = c.dataBalanco?.let { ebitAnoAnterior(c.ticker, it.minusYears(1)) }
                 AcoesBaratasCalculo.alerta(c, mediana, descricao, anoAnterior)
             }
-            p to alerta
+            Triple(p, alerta, anoAnterior)
         }
 
         val carteiraAtual = acoes.filter { !it.first.reserva }.map { it.first.candidata.ticker }
         val (entraram, sairam) = AcoesBaratasCalculo.comparar(carteiraAnterior, carteiraAtual)
-        val finais = acoes.map { (p, a) ->
+        val finais = acoes.map { (p, a, anoAnterior) ->
             val f = cacheDetalhes[p.candidata.ticker]?.let { with(FScore) { it.fundamentos() } }
             val fs = f?.let { FScore.calcular(it, fundamentosAnoAnterior(it.ticker, it.dataBalanco.minusYears(1))) }
-            AcaoFinal(p, a, nova = p.candidata.ticker in entraram, fScore = fs)
+            AcaoFinal(p, a, nova = p.candidata.ticker in entraram, fScore = fs, ebitAnoAnterior = anoAnterior)
         }
         val fundamentos = cacheDetalhes.values.filterNotNull().mapNotNull { with(FScore) { it.fundamentos() } }
 

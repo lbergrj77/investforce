@@ -67,6 +67,7 @@ Especificação: [COMPARADOR.md](COMPARADOR.md).
 - [x] Atualização diária em segundo plano (WorkManager, dias úteis por volta das 19h), banco local (Room) e notificação com o resumo.
 - [x] Radar de dividendos: nota de 0 a 100, payout, crescimento e constância dos dividendos, alertas e setores perenes.
 - [x] Ações baratas: fila só por EV/EBIT, exclusões antes dos filtros, qualidade financeira na nota, faixa de tolerância, limite por setor e F-Score informativo.
+- [x] Ações baratas: aba "Considerações" com o pente fino das 15 primeiras sem queda própria (pontos fortes, pontos de atenção e três grupos).
 - [ ] Ativar o F-Score na nota quando houver 1 ano de histórico (dez/2027).
 - [ ] Conferir no celular a primeira atualização completa (tempo de busca e números contra o Fundamentus).
 - [ ] Widget na tela inicial com a Selic e o CDI do dia.

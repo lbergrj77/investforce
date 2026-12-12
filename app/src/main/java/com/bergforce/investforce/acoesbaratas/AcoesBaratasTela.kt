@@ -8,6 +8,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -67,6 +70,7 @@ fun AcoesBaratasTela(aoVoltar: () -> Unit, abrirDetalhe: (String) -> Unit, vm: M
     val tentativa by vm.ultimaTentativa.collectAsState()
     val acoes by vm.acoes.collectAsState()
     val busca by vm.busca.collectAsState()
+    var aba by rememberSaveable { mutableIntStateOf(0) }
 
     TelaFerramenta(titulo = "Ações baratas", aoVoltar = aoVoltar) {
         CabecalhoAtualizacao(ultima, tentativa, busca, vm::atualizarAgora)
@@ -88,6 +92,12 @@ fun AcoesBaratasTela(aoVoltar: () -> Unit, abrirDetalhe: (String) -> Unit, vm: M
         val carteira = lista.filter { !it.reserva }
         val reserva = lista.filter { it.reserva }
         val u = ultima
+
+        Abas(listOf("Carteira", "Considerações"), aba) { aba = it }
+        if (aba == 1) {
+            ConsideracoesAba(lista, abrirDetalhe)
+            return@TelaFerramenta
+        }
 
         CartaoSecao("Carteira") {
             Text(

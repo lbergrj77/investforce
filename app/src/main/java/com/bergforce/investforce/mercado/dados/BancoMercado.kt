@@ -67,6 +67,12 @@ data class AcaoBarataEntity(
     /** F-Score adaptado (informativo): pontos e critérios avaliados; null sem balanço. */
     val fScore: Int?,
     val fScoreAvaliados: Int?,
+    /** Para o pente fino: dividend yield (%), lucros, liquidez corrente e EBIT do mesmo trimestre do ano anterior. */
+    val dividendYield: Double? = null,
+    val lucro3m: Double? = null,
+    val lucro12m: Double? = null,
+    val liquidezCorrente: Double? = null,
+    val ebitAnoAnterior: Double? = null,
 )
 
 /** Ação com os fundamentos ok no Radar de dividendos (o piso de DY é aplicado na tela). */
@@ -211,7 +217,8 @@ const val ATUALIZACOES_GUARDADAS = 10
     entities = [AtualizacaoEntity::class, AcaoBarataEntity::class, RadarEntity::class, EbitTrimestreEntity::class, FundamentosEntity::class],
     // v2: nota do Radar, payout, crescimento e constância dos dividendos, alertas e setor perene
     // v3: Ações baratas com qualidade financeira, observação, F-Score e histórico de fundamentos
-    version = 3,
+    // v4: dados do pente fino (dividend yield, lucros, liquidez corrente, EBIT do ano anterior)
+    version = 4,
     exportSchema = false,
 )
 abstract class BancoMercado : RoomDatabase() {

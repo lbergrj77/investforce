@@ -33,6 +33,10 @@ data class Candidata(
     val variacao12m: Double?,
     val dataBalanco: LocalDate?,
     val liquidezCorrente: Double? = null,
+    /** Dividend yield dos últimos 12 meses, em % (tabela da bolsa). */
+    val dividendYield: Double? = null,
+    val lucro3m: Double? = null,
+    val lucro12m: Double? = null,
 )
 
 /** Notas parciais de 0 a 100 e a nota final ponderada. */
@@ -198,6 +202,9 @@ object AcoesBaratasCalculo {
             variacao12m = d.variacao12m,
             dataBalanco = d.dataBalanco,
             liquidezCorrente = l.liquidezCorrente ?: d.liquidezCorrente,
+            dividendYield = l.dividendYield,
+            lucro3m = d.lucro3m,
+            lucro12m = d.lucro12m,
         )
     }
 

@@ -37,6 +37,15 @@ Código: `mercado/` (busca, calendário, banco e tarefa em segundo plano), `acoe
 9. 🆕 marca quem entrou na carteira em relação à atualização anterior; quem saiu aparece no resumo.
 10. Rebalanceamento: 1º dia útil (calendário da B3) de janeiro, abril, julho e outubro. A tela mostra "DIA DE REBALANCEAMENTO" e a data do próximo.
 
+## Aba "Considerações" (pente fino)
+
+Segunda aba da tela de Ações baratas. Pega as 15 primeiras da carteira, sem a reserva e sem as que têm "⚠ queda própria", e separa cada uma em três grupos. Calculado na hora a partir do banco (`acoesbaratas/PenteFino.kt`), então os limites podem mudar sem nova busca.
+
+- Pontos fortes: dividend yield de 12 meses ≥ 8%; caixa líquido ou dívida líquida/EBITDA ≤ 1; ROIC ≥ 15%; lucro do trimestre × 4 ≥ lucro de 12 meses; EBIT do trimestre maior que o do mesmo trimestre do ano anterior.
+- Pontos de atenção: dividend yield < 3% (ou sem dado); dívida líquida/EBITDA > 2; lucro do trimestre × 4 acima de 1,4× (possível não recorrente) ou abaixo de 0,6× o lucro de 12 meses; EBIT abaixo do mesmo trimestre do ano anterior (sem histórico: trimestre × 4 abaixo de 0,85× o EBIT de 12 meses); alta de 60% ou mais em 12 meses; "queda de mercado/setor"; liquidez corrente < 1.
+- Grupos: "Destaques" (2 ou mais pontos fortes e nenhum de atenção), "Mais pontos de atenção" (dívida > 2 ou 2 ou mais pontos de atenção) e "Com ressalvas" (o resto). Ordem: grupo e depois posição na carteira.
+- Opiniões de bancos e corretoras não entram (o app não tem essa fonte); o rodapé lembra de conferir as notícias.
+
 ## Ferramenta 2: Radar de dividendos
 
 - Universo: uma classe por empresa, liquidez ≥ R$ 10 milhões/dia e ROE ≥ 12% (tabela); fora varejo e construção civil; dívida líquida/EBITDA ≤ 2 (não se aplica a bancos e seguradoras, que não têm EBITDA).
