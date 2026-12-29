@@ -16,7 +16,7 @@ data class HistoricoProventos(
     val medianaCincoAnos: Double,
     /** Em quantas das 10 janelas houve provento. */
     val anosComProventos: Int,
-    /** Maior queda de uma janela contra a mediana das 3 anteriores a ela, em 5 anos (0,35 = 35%). */
+    /** Maior queda de um dos 2 últimos anos contra a mediana dos 3 anteriores a ele (0,35 = 35%). */
     val maiorCorte: Double,
     /** Pagamentos tratados como extraordinários e deixados de fora. */
     val extraordinarios: Int,
@@ -26,12 +26,19 @@ data class HistoricoProventos(
     val recorrenteLiquido: Double,
     /** Quanto dos proventos de 5 anos veio como JCP, em %. */
     val percentualJcp: Double,
+    /**
+     * Nível atual, líquido: o menor entre a mediana de 3 anos e a média dos 2 últimos. Acompanha mais
+     * rápido quem aumentou o dividendo, mas frustra mais (ver docs/ACOES.md): só serve para a
+     * categoria "Dividendo em alta" e não entra na nota.
+     */
+    val atualLiquido: Double = recorrenteLiquido,
 )
 
 enum class Categoria(val titulo: String) {
     DIVIDENDOS("Dividendos"),
     RECUPERACAO("Recuperação"),
     DIVIDENDOS_RECUPERACAO("Dividendos + Recuperação"),
+    EM_ALTA("Dividendo em alta"),
 }
 
 /** Ação com os fundamentos ok (tudo menos o piso de DY, que é aplicado na tela). */
@@ -68,6 +75,10 @@ data class AvaliadaRadar(
     val servicoPublico: Boolean = false,
     /** false = a B3 não respondeu e um desdobramento pode estar sem ajuste. */
     val eventosConferidos: Boolean = true,
+    /** Crescimento anual da receita em 5 anos, em %; null quando o Fundamentus não informa. */
+    val crescimentoReceita: Double? = null,
+    /** DY pelo nível atual do dividendo, líquido, em %. */
+    val dyAtual: Double = dyRecorrente,
 ) {
     /** Margem de segurança: preço justo ÷ cotação − 1, em %. */
     val margemBazin: Double get() = (precoBazin / cotacao - 1) * 100
@@ -76,10 +87,17 @@ data class AvaliadaRadar(
     val payoutAlto: Boolean get() = payout != null && payout > RadarCalculo.PAYOUT_ALERTA
     val possivelArmadilha: Boolean get() = (variacao12m ?: 0.0) <= RadarCalculo.QUEDA_RECUPERACAO && lucroCaindo
 
+    private val descontoReceita: Double
+        get() = when {
+            crescimentoReceita == null || crescimentoReceita >= 0 -> 0.0
+            crescimentoReceita > RadarCalculo.QUEDA_FORTE_RECEITA -> RadarCalculo.DESCONTO_RECEITA
+            else -> RadarCalculo.DESCONTO_RECEITA_FORTE
+        }
+
     /** Pontos descontados da nota pelos alertas. */
     val desconto: Double
         get() = (if (payoutAlto) RadarCalculo.DESCONTO_PAYOUT else 0.0) +
-            (if (possivelArmadilha) RadarCalculo.DESCONTO_ARMADILHA else 0.0)
+            (if (possivelArmadilha) RadarCalculo.DESCONTO_ARMADILHA else 0.0) + descontoReceita
 
     /** Alertas: não eliminam. Payout alto e possível armadilha descontam pontos da nota. */
     val alertas: List<String>
@@ -89,6 +107,9 @@ data class AvaliadaRadar(
             }
             if (possivelArmadilha) {
                 add("Possível armadilha de dividendos: o preço caiu ${(-(variacao12m ?: 0.0)).toInt()}% em 12 meses e o lucro do trimestre está abaixo da média dos últimos 12 meses. O DY alto pode vir da queda.")
+            }
+            if (descontoReceita > 0) {
+                add("Receita em queda: ${"%.1f".format(java.util.Locale("pt", "BR"), crescimentoReceita)}% ao ano em 5 anos. Comum em empresas de commodities, mas confira a tendência.")
             }
             if (!eventosConferidos) {
                 add("Desdobramentos não conferidos: a B3 não respondeu nesta atualização. Se a empresa desdobrou as ações nos últimos anos, o dividendo recorrente pode estar acima do real.")
@@ -128,6 +149,10 @@ object RadarCalculo {
     const val LIQUIDEZ_MINIMA = 10_000_000.0
     const val ANOS_HISTORICO = 10
     const val ANOS_MINIMOS_COM_PROVENTOS = 8
+    /** Quem abriu capital há pouco entra com estes anos seguidos de pagamento. */
+    const val ANOS_SEGUIDOS_HISTORICO_CURTO = 5
+    /** Um corte mais antigo que isto não elimina (continua pesando na constância). */
+    const val ANOS_CORTE = 2
     const val CORTE_MAXIMO = 0.30
     const val TAXA_BAZIN = 0.06
     const val PVP_MAXIMO_GRAHAM = 3.0
@@ -144,6 +169,10 @@ object RadarCalculo {
     const val PAYOUT_ALERTA = 90.0
     const val DESCONTO_PAYOUT = 5.0
     const val DESCONTO_ARMADILHA = 15.0
+    const val DESCONTO_RECEITA = 5.0
+    const val DESCONTO_RECEITA_FORTE = 10.0
+    /** Em % ao ano. */
+    const val QUEDA_FORTE_RECEITA = -10.0
 
     /** As fronteiras entre os anos podem andar até estes dias (ver [historico]). */
     const val DESVIO_MAXIMO_DIAS = 30
@@ -157,12 +186,20 @@ object RadarCalculo {
     const val PESO_ROE = 0.10
     const val PESO_DIVIDA = 0.10
 
+    const val DADOS_INCONSISTENTES =
+        "dados inconsistentes no Fundamentus (receita de 12 meses menor que a do trimestre): não dá para avaliar"
+
+    /**
+     * Reprovada na tabela, mas com sinal de balanço errado: vale buscar o detalhe para dizer a causa.
+     * Uma receita caindo 30% ao ano por 5 anos quase sempre é erro de dado.
+     */
+    fun suspeitaDeErro(l: LinhaResultado): Boolean = (l.crescimentoReceita5a ?: 0.0) <= -30.0
+
     /** Filtros que só precisam da tabela da bolsa toda. */
     fun filtroTabela(l: LinhaResultado): String? = when {
         (l.liquidez ?: 0.0) < LIQUIDEZ_MINIMA -> "liquidez abaixo de R$ 10 milhões por dia"
-        (l.roe ?: 0.0) < ROE_MINIMO -> "ROE abaixo de 12%"
+        (l.roeEfetivo ?: 0.0) < ROE_MINIMO -> "ROE abaixo de 12%"
         (l.cotacao ?: 0.0) <= 0 -> "sem cotação"
-        l.crescimentoReceita5a != null && l.crescimentoReceita5a <= 0 -> "receita não cresceu em 5 anos"
         else -> null
     }
 
@@ -172,6 +209,7 @@ object RadarCalculo {
      */
     fun filtroDetalhes(d: Detalhes, l: LinhaResultado? = null): String? {
         Setores.excluidaRadar(d.setor, d.subsetor)?.let { return "setor excluído ($it)" }
+        if (d.inconsistente) return DADOS_INCONSISTENTES
         val l3 = d.lucro3m
         val l12 = d.lucro12m
         if (l3 == null || l3 <= 0 || l12 == null || l12 <= 0) return "lucro não positivo no trimestre ou em 12 meses"
@@ -180,7 +218,8 @@ object RadarCalculo {
         if (!financeiro) {
             val lc = l?.liquidezCorrente
             val minima = if (servicoPublico) LIQUIDEZ_CORRENTE_MINIMA_SERVICO_PUBLICO else LIQUIDEZ_CORRENTE_MINIMA
-            if (lc != null && lc <= minima) return "liquidez corrente até ${rotulo(minima)}"
+            // 0 = não informada
+            if (lc != null && lc > 0 && lc <= minima) return "liquidez corrente até ${rotulo(minima)}"
         }
         val e = Indicadores.endividamento(d)
         if (e.razao == null && !e.caixaLiquido && financeiro) return null
@@ -311,7 +350,7 @@ object RadarCalculo {
         val total5 = porAno.take(5).sum()
         // Contra a mediana dos 3 anos anteriores: um ano generoso isolado não vira "corte" no ano
         // seguinte, e uma queda lenta, ano após ano, aparece.
-        val maiorCorte = (0 until 4).maxOf { k ->
+        val maiorCorte = (0 until ANOS_CORTE).maxOf { k ->
             val base = Indicadores.mediana(porAno.subList(k + 1, k + 4)) ?: 0.0
             if (base > 0) (1 - porAno[k] / base).coerceAtLeast(0.0) else 0.0
         }
@@ -323,13 +362,18 @@ object RadarCalculo {
             extraordinarios = extra.size,
             recorrenteBruto = recorrente(porAno),
             recorrenteLiquido = recorrente(liquidoPorAno),
+            atualLiquido = minOf(Indicadores.mediana(liquidoPorAno.take(3)) ?: 0.0, liquidoPorAno.take(2).average()),
             percentualJcp = if (total5 > 0) jcpPorAno.take(5).sum() / total5 * 100 else 0.0,
         )
     }
 
-    /** Filtros do histórico: 8 de 10 anos com proventos e nenhum corte acima de 30% (contra a mediana dos 3 anos anteriores) em 5 anos. */
+    /**
+     * Filtros do histórico: proventos em 8 de 10 anos, ou nos 5 últimos seguidos (histórico curto), e
+     * nenhum corte acima de 30%, contra a mediana dos 3 anos anteriores, nos 2 últimos anos.
+     */
     fun filtroHistorico(h: HistoricoProventos): String? = when {
-        h.anosComProventos < ANOS_MINIMOS_COM_PROVENTOS -> "pagou proventos em só ${h.anosComProventos} dos últimos 10 anos"
+        h.anosComProventos < ANOS_MINIMOS_COM_PROVENTOS &&
+            !h.porAno.take(ANOS_SEGUIDOS_HISTORICO_CURTO).all { it > 0 } -> "pagou proventos em só ${h.anosComProventos} dos últimos 10 anos"
         h.maiorCorte > CORTE_MAXIMO + 1e-9 -> "cortou ${Math.round(h.maiorCorte * 100)}% em relação aos anos anteriores"
         h.recorrenteBruto <= 0 -> "sem proventos recorrentes"
         else -> null
@@ -357,7 +401,7 @@ object RadarCalculo {
             empresa = d.empresa.ifBlank { l.ticker },
             setor = d.setor,
             cotacao = cotacao,
-            roe = l.roe ?: d.roe ?: 0.0,
+            roe = d.roe ?: l.roeEfetivo ?: 0.0,
             liquidez = l.liquidez ?: 0.0,
             dividaEbitda = if (e.razao == null && !e.caixaLiquido) null else e.razao,
             caixaLiquido = e.caixaLiquido,
@@ -376,22 +420,26 @@ object RadarCalculo {
             lucroCaindo = (d.lucro3m ?: 0.0) * 4 < (d.lucro12m ?: 0.0),
             perene = Setores.ehPerene(d.setor, d.subsetor),
             servicoPublico = Setores.ehServicoPublico(d.setor, d.subsetor),
+            crescimentoReceita = l.crescimentoReceita5a,
+            dyAtual = h.atualLiquido / cotacao * 100,
         )
     }
 
     /**
      * Categoria com o piso de DY escolhido. null = fica fora do radar.
      * - DY ≥ piso: "Dividendos" (ou "Dividendos + Recuperação" se caiu 20% ou mais em 12 meses);
+     * - DY recorrente abaixo do piso, mas o DY pelo nível atual do dividendo chega lá: "Dividendo em alta";
      * - DY abaixo do piso, mas caiu 20% ou mais com os fundamentos ok: "Recuperação".
      */
-    fun categoria(a: AvaliadaRadar, pisoDy: Double): Categoria? = categoria(a.dyRecorrente, a.variacao12m, pisoDy)
+    fun categoria(a: AvaliadaRadar, pisoDy: Double): Categoria? = categoria(a.dyRecorrente, a.dyAtual, a.variacao12m, pisoDy)
 
-    fun categoria(dyRecorrente: Double, variacao12m: Double?, pisoDy: Double): Categoria? {
+    fun categoria(dyRecorrente: Double, dyAtual: Double, variacao12m: Double?, pisoDy: Double): Categoria? {
         val caiu = (variacao12m ?: 0.0) <= QUEDA_RECUPERACAO
         val dyOk = dyRecorrente >= pisoDy
         return when {
             dyOk && caiu -> Categoria.DIVIDENDOS_RECUPERACAO
             dyOk -> Categoria.DIVIDENDOS
+            dyAtual >= pisoDy -> Categoria.EM_ALTA
             caiu -> Categoria.RECUPERACAO
             else -> null
         }

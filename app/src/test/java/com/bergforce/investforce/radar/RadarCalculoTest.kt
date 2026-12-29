@@ -54,7 +54,9 @@ class RadarCalculoTest {
     fun precisaDe8Em10Anos() {
         val oito = anuais((2019..2026).associateWith { 1.0 })
         assertNull(RadarCalculo.filtroHistorico(RadarCalculo.historico(oito, hoje)))
-        val sete = anuais((2020..2026).associateWith { 1.0 })
+        // 5 anos seguidos bastam (histórico curto); 7 com uma falha recente, não
+        assertNull(RadarCalculo.filtroHistorico(RadarCalculo.historico(anuais((2022..2026).associateWith { 1.0 }), hoje)))
+        val sete = anuais(((2018..2022) + (2025..2026)).associateWith { 1.0 })
         assertEquals("pagou proventos em só 7 dos últimos 10 anos", RadarCalculo.filtroHistorico(RadarCalculo.historico(sete, hoje)))
     }
 
@@ -131,7 +133,8 @@ class RadarCalculoTest {
 
     @Test
     fun filtrosNovos() {
-        assertEquals("receita não cresceu em 5 anos", RadarCalculo.filtroTabela(linha("AAAA3", liquidez = 2e7, crescimentoReceita = -1.0)))
+        // Receita em queda desconta pontos, mas não elimina
+        assertNull(RadarCalculo.filtroTabela(linha("AAAA3", liquidez = 2e7, crescimentoReceita = -1.0)))
         assertNull(RadarCalculo.filtroTabela(linha("AAAA3", liquidez = 2e7, crescimentoReceita = 3.0)))
         assertEquals("lucro não positivo no trimestre ou em 12 meses", RadarCalculo.filtroDetalhes(detalhes(lucro3m = -1.0)))
         assertEquals("liquidez corrente até 1", RadarCalculo.filtroDetalhes(detalhes(), linha("AAAA3", liquidezCorrente = 0.9)))
@@ -265,6 +268,35 @@ class RadarCalculoTest {
         // Lucro do trimestre 5 × 4 = 20 < 40 em 12 meses
         val caindo = RadarCalculo.avaliar(linha("AAAA3", cotacao = 10.0), detalhes(lucro3m = 5.0, lucro12m = 40.0, lpa = 2.0), dezAnos, hoje)!!
         assertTrue(caindo.lucroCaindo)
+    }
+
+    @Test
+    fun roeZeradoDosBancosECrescimento() {
+        // BBDC4 na tabela: ROE 0,00%, P/L 6,26 e P/VP 0,85
+        val banco = linha("BBDC4", pl = 6.26, liquidez = 2e7, roe = 0.0).copy(pvp = 0.85)
+        assertEquals(13.58, banco.roeEfetivo!!, 0.01)
+        assertNull(RadarCalculo.filtroTabela(banco))
+        val base = RadarCalculo.avaliar(linha("AAAA3", cotacao = 10.0), detalhes(lpa = 2.0), dezAnos, hoje)!!
+        assertEquals(5.0, base.copy(crescimentoReceita = -1.75).desconto, 1e-9)
+        assertEquals(10.0, base.copy(crescimentoReceita = -16.0).desconto, 1e-9)
+        assertEquals(0.0, base.copy(crescimentoReceita = null).desconto, 1e-9)
+    }
+
+    @Test
+    fun corteAntigoNaoElimina() {
+        // Cortou em 2023 e vem subindo desde então
+        val p = anuais(mapOf(2017 to 1.0, 2018 to 1.0, 2019 to 1.0, 2020 to 2.8, 2021 to 2.8, 2022 to 2.2, 2023 to 1.7, 2024 to 1.6, 2025 to 1.9, 2026 to 2.2))
+        assertNull(RadarCalculo.filtroHistorico(RadarCalculo.historico(p, hoje)))
+    }
+
+    @Test
+    fun dividendoEmAlta() {
+        val p = anuais((2017..2023).associateWith { 0.4 } + (2024..2026).associateWith { 0.8 }).map { it }
+        val h = RadarCalculo.historico(p, hoje)
+        assertEquals(0.8, h.atualLiquido, 1e-12)
+        val base = RadarCalculo.avaliar(linha("AAAA3", cotacao = 10.0), detalhes(), dezAnos, hoje)!!
+        assertEquals(Categoria.EM_ALTA, RadarCalculo.categoria(base.copy(dyRecorrente = 4.0, dyAtual = 8.0), 6.0))
+        assertNull(RadarCalculo.categoria(base.copy(dyRecorrente = 4.0, dyAtual = 5.0), 6.0))
     }
 
     @Test

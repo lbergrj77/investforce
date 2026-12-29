@@ -142,8 +142,10 @@ class RepositorioMercado(
                     dividendoRecorrenteBruto = a.historico.recorrenteBruto,
                     percentualJcp = a.historico.percentualJcp,
                     desconto = n.desconto,
+                    dyAtual = a.dyAtual,
                 )
             })
+            dao.inserirRadarFora(r.fora.map { RadarForaEntity(id, it.ticker, it.empresa, it.motivo) })
             dao.inserirEbits(r.ebits.map { EbitTrimestreEntity(it.ticker, it.dataBalanco.toString(), it.ebit) })
             dao.inserirFundamentos(r.fundamentos.map {
                 FundamentosEntity(it.ticker, it.dataBalanco.toString(), it.lucro12m, it.ebitAtivo, it.dividaPatrimonio, it.liquidezCorrente, it.numeroAcoes, it.margemBruta, it.giroAtivos)
@@ -152,6 +154,7 @@ class RepositorioMercado(
             dao.apagarAntigas(ATUALIZACOES_GUARDADAS)
             dao.apagarAcoesOrfas()
             dao.apagarRadarOrfao()
+            dao.apagarRadarForaOrfao()
             dao.apagarEbitsAntigos(hoje.minusYears(2).toString())
         }
         return r

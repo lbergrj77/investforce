@@ -26,6 +26,15 @@ data class LinhaResultado(
 ) {
     /** Empresa = 4 primeiras letras do ticker (PETR3 e PETR4 são a mesma empresa). */
     val empresaRaiz: String get() = ticker.take(4)
+
+    /**
+     * ROE em %. A tabela traz 0,00% para alguns bancos (BBDC4, ABCB4, BRSR6...) que têm lucro:
+     * nesse caso vale P/VP ÷ P/L, que é a mesma conta (lucro ÷ patrimônio).
+     */
+    val roeEfetivo: Double?
+        get() = if (roe != null && roe != 0.0) roe
+        else if (pl != null && pvp != null && pl != 0.0 && pvp > 0) pvp / pl * 100
+        else roe
 }
 
 /** Dados da página de detalhes de um papel (detalhes.php). */
@@ -64,7 +73,13 @@ data class Detalhes(
     /** Dívida (líquida, ou bruta nas páginas antigas) ÷ patrimônio. */
     val dividaPatrimonio: Double? = null,
     val numeroAcoes: Double? = null,
+    val receita12m: Double? = null,
+    val receita3m: Double? = null,
 ) {
+    /** A receita de 12 meses inclui a do trimestre: se for menor, o balanço está errado no Fundamentus (ex.: TIMS3). */
+    val inconsistente: Boolean
+        get() = receita12m != null && receita3m != null && receita3m > 0 && receita12m < receita3m
+
     /** EBITDA de 12 meses, derivado de EV ÷ (EV/EBITDA). O Fundamentus não mostra o EBITDA direto. */
     val ebitda: Double?
         get() {
@@ -195,7 +210,8 @@ object LeitorFundamentus {
                     liquidez = v(iLiq),
                     patrimonioLiquido = v(iPl2),
                     liquidezCorrente = v(iLiqCorr),
-                    crescimentoReceita5a = v(iCresc),
+                    // "0,00%" exato é dado ausente (BBSE3, CXSE3): o detalhe do papel mostra "-"
+                    crescimentoReceita5a = v(iCresc)?.takeIf { it != 0.0 },
                 )
             }
             .toList()
@@ -272,6 +288,8 @@ object LeitorFundamentus {
             margemBruta = n("margbruta"),
             dividaPatrimonio = n("divliqpatrim") ?: n("divbrpatrim"),
             numeroAcoes = n("nroacoes"),
+            receita12m = nDe("receitaliquida", 0),
+            receita3m = nDe("receitaliquida", 1),
         )
     }
 

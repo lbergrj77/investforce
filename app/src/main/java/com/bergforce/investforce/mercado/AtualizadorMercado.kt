@@ -33,6 +33,9 @@ data class AcaoFinal(
 /** EBIT de um trimestre, guardado para comparar com o mesmo trimestre do ano seguinte. */
 data class EbitTrimestre(val ticker: String, val dataBalanco: LocalDate, val ebit: Double)
 
+/** Empresa com liquidez que o Radar reprovou, com o motivo do primeiro filtro em que caiu. */
+data class ForaDoRadar(val ticker: String, val empresa: String, val motivo: String)
+
 data class ResultadoAtualizacao(
     val acoes: List<AcaoFinal>,
     val entraram: List<String>,
@@ -43,6 +46,8 @@ data class ResultadoAtualizacao(
     val requisicoes: Int,
     /** Fundamentos de cada balanço visto, para o F-Score do ano que vem. */
     val fundamentos: List<Fundamentos> = emptyList(),
+    /** Por que cada empresa com liquidez ficou fora do Radar. */
+    val fora: List<ForaDoRadar> = emptyList(),
 ) {
     val carteira: List<AcaoFinal> get() = acoes.filter { !it.pontuada.reserva }
     val alertas: Int get() = carteira.count { it.alerta.tipo == com.bergforce.investforce.acoesbaratas.TipoAlerta.QUEDA_PROPRIA }
@@ -131,14 +136,36 @@ class AtualizadorMercado(
         val pontuadas = AcoesBaratasCalculo.montarCarteira(AcoesBaratasCalculo.pontuar(comDy), carteiraAnterior)
 
         // ---------------- Ferramenta 2: radar de dividendos
-        val universoRadar = Indicadores.umaClassePorEmpresa(tabela).filter { RadarCalculo.filtroTabela(it) == null }
+        val fora = mutableListOf<ForaDoRadar>()
+        val universoRadar = Indicadores.umaClassePorEmpresa(tabela)
+            .filter { (it.liquidez ?: 0.0) >= RadarCalculo.LIQUIDEZ_MINIMA }
+            .filter { l ->
+                val motivo = RadarCalculo.filtroTabela(l) ?: return@filter true
+                val d = if (RadarCalculo.suspeitaDeErro(l)) detalhes(l.ticker) else cacheDetalhes[l.ticker]
+                fora += ForaDoRadar(l.ticker, d?.empresa.orEmpty(), if (d?.inconsistente == true) RadarCalculo.DADOS_INCONSISTENTES else motivo)
+                false
+            }
         val radar = mutableListOf<AvaliadaRadar>()
         for ((i, l) in universoRadar.withIndex()) {
             progresso("Radar de dividendos: analisando ${l.ticker} (${i + 1}/${universoRadar.size})")
-            val d = detalhes(l.ticker) ?: continue
-            if (RadarCalculo.filtroDetalhes(d, l) != null) continue
+            val d = detalhes(l.ticker)
+            if (d == null) {
+                fora += ForaDoRadar(l.ticker, "", "o Fundamentus não devolveu os dados da empresa")
+                continue
+            }
+            val motivo = RadarCalculo.filtroDetalhes(d, l)
+            if (motivo != null) {
+                fora += ForaDoRadar(l.ticker, d.empresa, motivo)
+                continue
+            }
             val p = proventos(l.ticker)
-            RadarCalculo.avaliar(l, d, p, hoje)?.let { radar += it.copy(eventosConferidos = l.ticker !in semEventos) }
+            val avaliada = RadarCalculo.avaliar(l, d, p, hoje)
+            if (avaliada != null) {
+                radar += avaliada.copy(eventosConferidos = l.ticker !in semEventos)
+            } else {
+                val m = RadarCalculo.filtroHistorico(RadarCalculo.historico(p, hoje)) ?: "sem cotação"
+                fora += ForaDoRadar(l.ticker, d.empresa, m)
+            }
         }
 
         // ---------------- Alertas de queda (precisam dos pares do setor)
@@ -172,7 +199,7 @@ class AtualizadorMercado(
             val e = d.ebit3m ?: return@mapNotNull null
             EbitTrimestre(d.ticker, data, e)
         }
-        return ResultadoAtualizacao(finais, entraram, sairam, RadarCalculo.pontuar(radar), ebits, requisicoes, fundamentos)
+        return ResultadoAtualizacao(finais, entraram, sairam, RadarCalculo.pontuar(radar), ebits, requisicoes, fundamentos, fora.sortedBy { it.ticker })
     }
 
     /** Mediana da variação em 12 meses das empresas mais líquidas do mesmo setor (até 8). */

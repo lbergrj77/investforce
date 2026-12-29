@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -47,6 +48,7 @@ import com.bergforce.investforce.mercado.dados.listaAlertas
 import com.bergforce.investforce.mercado.dados.listaProventosPorAno
 import com.bergforce.investforce.mercado.dados.margemBazin
 import com.bergforce.investforce.mercado.dados.margemGraham
+import com.bergforce.investforce.ui.componentes.BotaoTexto
 import com.bergforce.investforce.ui.componentes.CampoNumero
 import com.bergforce.investforce.ui.componentes.CartaoSecao
 import com.bergforce.investforce.ui.componentes.Segmentado
@@ -61,38 +63,45 @@ private const val EXPLICACAO =
         "de 5 anos e a média dos 2 últimos anos do que a empresa pagou por ação (dividendos + JCP, sem os " +
         "extraordinários). O JCP entra líquido do imposto de 17,5% retido na fonte. DY recorrente = dividendo " +
         "recorrente ÷ cotação. Os valores antigos são ajustados pelos desdobramentos, bonificações e grupamentos " +
-        "informados pela B3. Entra quem pagou proventos em pelo menos 8 dos últimos 10 anos, não pagou num ano menos " +
-        "de 70% da mediana dos 3 anos anteriores (nos últimos 5 anos), tem ROE de pelo menos 12%, dívida " +
+        "informados pela B3. Entra quem pagou proventos em pelo menos 8 dos últimos 10 anos (ou nos 5 últimos " +
+        "seguidos, com a etiqueta \"Histórico curto\"), não pagou em nenhum dos 2 últimos anos menos de 70% da mediana dos " +
+        "3 anos anteriores a ele, tem ROE de pelo menos 12%, dívida " +
         "líquida/EBITDA até 2 (até 3,5 em energia, saneamento e telecomunicações; não se aplica a bancos e " +
         "seguradoras) e liquidez de pelo menos R$ 10 milhões por dia. Os anos são períodos de 12 meses até hoje, " +
         "pela data-com, e a divisão entre eles pode andar até 30 dias para não juntar dois pagamentos anuais no mesmo " +
         "ano. Como o Fundamentus não marca os extraordinários, um pagamento é tratado assim quando passa sozinho de 2× " +
         "a mediana anual. Preço justo: Bazin = dividendo recorrente ÷ 6%; Graham = √(22,5 × LPA × VPA), só com P/VP " +
         "até 3. Margem de segurança = preço justo ÷ cotação − 1. \"Recuperação\": caiu 20% ou mais em 12 meses com os " +
-        "fundamentos ok. Também exige lucro positivo no trimestre e em 12 meses, receita crescendo em 5 anos e " +
+        "fundamentos ok. \"Dividendo em alta\": o DY recorrente ainda não chega ao piso, mas chega pelo nível dos últimos " +
+        "2 a 3 anos; o aumento é recente e pode não se manter. Também exige lucro positivo no trimestre e em 12 meses e " +
         "liquidez corrente acima de 1 (0,7 em energia, saneamento e telecomunicações; fora bancos e seguradoras). A " +
         "nota (0 a 100, por faixas fixas) pesa DY recorrente 30%, constância dos dividendos 20%, crescimento do " +
         "dividendo 15%, payout 15% (nota cheia entre 30% e 70%), ROE 10% e endividamento 10%. Alertas descontam " +
         "pontos: payout acima de 90% (−5) e possível armadilha de dividendos, quando o preço caiu 20% ou mais e o " +
-        "lucro do trimestre está abaixo da média do ano (−15). Setores perenes: energia elétrica, saneamento, bancos, " +
+        "lucro do trimestre está abaixo da média do ano (−15) e receita em queda em 5 anos (−5, ou −10 se cair 10% ou mais ao " +
+        "ano). Setores perenes: energia elétrica, saneamento, bancos, " +
         "seguros e telecomunicações."
 
-private val CATEGORIAS = listOf<Categoria?>(null, Categoria.DIVIDENDOS, Categoria.RECUPERACAO, Categoria.DIVIDENDOS_RECUPERACAO)
+private val CATEGORIAS = listOf<Categoria?>(null, Categoria.DIVIDENDOS, Categoria.RECUPERACAO, Categoria.DIVIDENDOS_RECUPERACAO, Categoria.EM_ALTA)
 
 private fun corCategoria(c: Categoria) = when (c) {
     Categoria.DIVIDENDOS -> Cores.Pessego
     Categoria.RECUPERACAO -> Cores.SerieInvestido
     Categoria.DIVIDENDOS_RECUPERACAO -> Cores.Laranja
+    Categoria.EM_ALTA -> CorPositivo
 }
 
-private fun categoria(r: RadarEntity, piso: Double): Categoria? = RadarCalculo.categoria(r.dyRecorrente, r.variacao12m, piso)
+private fun categoria(r: RadarEntity, piso: Double): Categoria? = RadarCalculo.categoria(r.dyRecorrente, r.dyAtual, r.variacao12m, piso)
+
+private val RadarEntity.historicoCurto: Boolean get() = anosComProventos < RadarCalculo.ANOS_MINIMOS_COM_PROVENTOS
 
 @Composable
-fun RadarTela(aoVoltar: () -> Unit, abrirDetalhe: (String) -> Unit, vm: MercadoViewModel = viewModel()) {
+fun RadarTela(aoVoltar: () -> Unit, abrirDetalhe: (String) -> Unit, abrirFora: () -> Unit, vm: MercadoViewModel = viewModel()) {
     val ultima by vm.ultima.collectAsState()
     val tentativa by vm.ultimaTentativa.collectAsState()
     val radar by vm.radar.collectAsState()
     val busca by vm.busca.collectAsState()
+    val fora by vm.radarFora.collectAsState()
     var filtro by rememberSaveable { mutableIntStateOf(0) }
     var soPerenes by rememberSaveable { mutableIntStateOf(0) }
     var textoPiso by remember { mutableStateOf<String?>(null) }
@@ -111,7 +120,7 @@ fun RadarTela(aoVoltar: () -> Unit, abrirDetalhe: (String) -> Unit, vm: MercadoV
                 sufixo = "%",
             )
             Segmentado(
-                opcoes = listOf("Todas", "Dividendos", "Recuper.", "Div.+Rec."),
+                opcoes = listOf("Todas", "Dividendos", "Recuper.", "Div.+Rec.", "Em alta"),
                 selecionado = filtro,
                 aoSelecionar = { filtro = it },
             )
@@ -145,6 +154,8 @@ fun RadarTela(aoVoltar: () -> Unit, abrirDetalhe: (String) -> Unit, vm: MercadoV
         if (filtradas.isEmpty()) {
             Text("Nenhuma ação nesta categoria com o piso escolhido.", style = MaterialTheme.typography.bodyMedium, color = Cores.TextoApagado)
         }
+        val abaixoDoPiso = lista.count { categoria(it, vm.pisoDy) == null }
+        BotaoTexto("Por que ficou de fora (${(fora?.size ?: 0) + abaixoDoPiso})", aoTocar = abrirFora)
         filtradas.forEach { (r, c) -> CartaoRadar(r, c) { abrirDetalhe(r.ticker) } }
 
         RodapeInformativo(EXPLICACAO)
@@ -167,6 +178,7 @@ private fun CartaoRadar(r: RadarEntity, c: Categoria, aoTocar: () -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Etiqueta(c.titulo, corCategoria(c))
             if (r.perene) Etiqueta("Setor perene", Cores.TextoApagado)
+            if (r.historicoCurto) Etiqueta("Histórico curto", Cores.TextoApagado)
             if (r.alertas.isNotBlank()) Etiqueta("⚠ alerta", CorAlerta)
         }
         LinhaIndicadores {
@@ -219,6 +231,7 @@ fun RadarDetalheTela(ticker: String, aoVoltar: () -> Unit, vm: MercadoViewModel 
             if (c != null) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Etiqueta(c.titulo, corCategoria(c))
                 if (r.perene) Etiqueta("Setor perene", Cores.TextoApagado)
+                if (r.historicoCurto) Etiqueta("Histórico curto", Cores.TextoApagado)
             }
             else Text("Abaixo do piso de DY de ${TextoMercado.pct(vm.pisoDy)}, sem queda para \"Recuperação\".", style = MaterialTheme.typography.bodySmall, color = Cores.TextoApagado)
             proximoProvento(r)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Cores.Pessego) }
@@ -260,8 +273,9 @@ fun RadarDetalheTela(ticker: String, aoVoltar: () -> Unit, vm: MercadoViewModel 
             LinhaValor("Pago como JCP (5 anos)", TextoMercado.pct(r.percentualJcp))
             LinhaValor("Dividendo recorrente (líquido do IR do JCP)", Formatos.moeda(r.dividendoRecorrente))
             LinhaValor("DY recorrente líquido", TextoMercado.pct(r.dyRecorrente), Cores.Laranja)
+            LinhaValor("DY pelo nível atual (2 a 3 anos)", TextoMercado.pct(r.dyAtual))
             LinhaValor("Anos com proventos (de 10)", r.anosComProventos.toString())
-            LinhaValor("Maior corte contra os 3 anos anteriores", if (r.maiorCorte <= 0) "Nenhum" else TextoMercado.pct(r.maiorCorte * 100))
+            LinhaValor("Maior corte nos 2 últimos anos", if (r.maiorCorte <= 0) "Nenhum" else TextoMercado.pct(r.maiorCorte * 100))
             LinhaValor("Crescimento do dividendo (ao ano)", TextoMercado.pct(r.crescimentoDividendo, sinal = true))
             LinhaValor("Variação entre os anos (desvio ÷ média)", Formatos.numero2(r.variacaoDividendo))
             LinhaValor("Payout (dividendo ÷ lucro por ação)", TextoMercado.pct(r.payout))
@@ -287,6 +301,58 @@ fun RadarDetalheTela(ticker: String, aoVoltar: () -> Unit, vm: MercadoViewModel 
             LinhaValor("Variação em 12 meses", TextoMercado.pct(r.variacao12m, sinal = true), if ((r.variacao12m ?: 0.0) < 0) CorNegativo else Cores.Texto)
         }
 
+        RodapeInformativo(EXPLICACAO)
+    }
+}
+
+// ------------------------------------------------------------------ quem ficou de fora
+
+/** Empresas com liquidez que não aparecem no radar, com o motivo e busca pelo ticker. */
+@Composable
+fun RadarForaTela(aoVoltar: () -> Unit, vm: MercadoViewModel = viewModel()) {
+    val radar by vm.radar.collectAsState()
+    val fora by vm.radarFora.collectAsState()
+    var procura by rememberSaveable { mutableStateOf("") }
+    TelaFerramenta(titulo = "Por que ficou de fora", aoVoltar = aoVoltar) {
+        Text(
+            "Empresas que negociam pelo menos R$ 10 milhões por dia e não aparecem no radar. O motivo é o do primeiro " +
+                "filtro em que cada uma caiu: pode haver outros.",
+            style = MaterialTheme.typography.bodySmall,
+            color = Cores.TextoApagado,
+        )
+        OutlinedTextField(
+            value = procura,
+            onValueChange = { procura = it },
+            label = { Text("Procurar por código ou nome") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        val semPiso = radar.orEmpty().filter { categoria(it, vm.pisoDy) == null }.map {
+            Triple(it.ticker, it.empresa, "DY recorrente de ${TextoMercado.pct(it.dyRecorrente)}, abaixo do piso de ${TextoMercado.pct(vm.pisoDy)}")
+        }
+        val todas = (fora.orEmpty().map { Triple(it.ticker, it.empresa, it.motivo) } + semPiso).sortedBy { it.first }
+        val t = procura.trim()
+        val visiveis = todas.filter { it.first.contains(t, ignoreCase = true) || it.second.contains(t, ignoreCase = true) }
+        if (visiveis.isEmpty()) {
+            Text(
+                if (todas.isEmpty()) "Ainda não há dados. Volte e toque em \"Atualizar agora\"."
+                else "Nenhuma empresa encontrada. Ela pode estar no radar ou negociar menos de R$ 10 milhões por dia.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Cores.TextoApagado,
+            )
+        }
+        visiveis.forEach { (ticker, empresa, motivo) ->
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    if (empresa.isBlank()) ticker else "$ticker · $empresa",
+                    fontFamily = Inter,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    color = Cores.Texto,
+                )
+                Text(motivo.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall, color = Cores.TextoApagado)
+            }
+        }
         RodapeInformativo(EXPLICACAO)
     }
 }

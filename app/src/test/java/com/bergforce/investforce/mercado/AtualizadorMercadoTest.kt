@@ -91,6 +91,29 @@ class AtualizadorMercadoTest {
     }
 
     @Test
+    fun guardaPorQueFicouDeFora() = runBlocking {
+        val f = FonteFalsa(
+            tabela = listOf(
+                linha("RUIM3", liquidez = 2e7, roe = 5.0),
+                linha("TIMS3", liquidez = 2e7, roe = -0.8, crescimentoReceita = -46.88),
+                linha("NOVA3", liquidez = 2e7),
+                linha("POUC3", liquidez = 1e6),
+            ),
+            porSetor = emptyMap(),
+            det = mapOf(
+                "TIMS3" to detalhes("TIMS3").copy(receita12m = 1.1e9, receita3m = 7.0e9),
+                "NOVA3" to detalhes("NOVA3"),
+            ),
+            prov = mapOf("NOVA3" to dezAnos.takeLast(3)),
+        )
+        val fora = AtualizadorMercado(f).executar(hoje, null, ebitAnoAnterior = { _, _ -> null }).fora.associate { it.ticker to it.motivo }
+        assertEquals(setOf("NOVA3", "RUIM3", "TIMS3"), fora.keys) // POUC3 não tem liquidez: nem entra na lista
+        assertEquals("ROE abaixo de 12%", fora["RUIM3"])
+        assertTrue(fora["TIMS3"]!!.startsWith("dados inconsistentes"))
+        assertEquals("pagou proventos em só 3 dos últimos 10 anos", fora["NOVA3"])
+    }
+
+    @Test
     fun b3ForaDoArNaoDerrubaAAtualizacao() = runBlocking {
         val r = AtualizadorMercado(fonte { throw java.io.IOException("fora do ar") }).executar(hoje, null, ebitAnoAnterior = { _, _ -> null })
         assertEquals(false, r.radar.single().avaliada.eventosConferidos)
