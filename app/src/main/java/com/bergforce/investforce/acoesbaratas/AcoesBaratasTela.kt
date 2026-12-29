@@ -51,8 +51,8 @@ private const val EXPLICACAO =
         "positivos; 3) a fila vai do menor para o maior EV/EBIT; 4) na ordem da fila, passam as que têm liquidez " +
         "de pelo menos R$ 1 milhão por dia, cotação de pelo menos R$ 1,00, margem EBIT e patrimônio líquido " +
         "positivos, dívida líquida/EBITDA até 3 e EBIT recorrente, até 45 aprovadas. A nota (0 a 100, por " +
-        "percentil) pesa EV/EBIT 35%, DY recorrente 15% (mediana dos proventos de 5 anos, sem os extraordinários, ÷ " +
-        "cotação; sem histórico conta como zero), qualidade financeira 20% (dívida líquida/EBITDA e liquidez corrente), ROIC " +
+        "percentil) pesa EV/EBIT 35%, DY recorrente 15% (o menor entre a mediana de 5 anos e a média dos 2 últimos anos de " +
+        "proventos, sem os extraordinários e com o JCP líquido de IR, ÷ cotação; sem histórico conta como zero), qualidade financeira 20% (dívida líquida/EBITDA e liquidez corrente), ROIC " +
         "10%, estabilidade do EBIT 10% e liquidez 10%. A carteira tem 30 ações, com 3,33% cada e no máximo 5 por " +
         "setor; quem já estava nela só sai se cair abaixo da 45ª posição (faixa de tolerância). A queda de preço " +
         "não elimina nem entra na nota: só gera alerta. O F-Score (0 a 8) é só informativo e fica completo quando " +
@@ -271,7 +271,7 @@ fun AcaoDetalheTela(ticker: String, aoVoltar: () -> Unit, vm: MercadoViewModel =
 
         CartaoSecao("Indicadores") {
             LinhaValor("Cotação", Formatos.moeda(a.cotacao))
-            LinhaValor("DY recorrente (5 anos)", TextoMercado.pct(a.dyRecorrente), if (PenteFino.dyAlto(a.dyRecorrente)) CorPositivo else Cores.Texto)
+            LinhaValor("DY recorrente (líquido de IR)", TextoMercado.pct(a.dyRecorrente), if (PenteFino.dyAlto(a.dyRecorrente)) CorPositivo else Cores.Texto)
             LinhaValor("DY dos últimos 12 meses", TextoMercado.pct(a.dividendYield))
             PenteFino.precoMenosDividendos(a.cotacao, a.dyRecorrente)?.let { efetivo ->
                 LinhaValor("Preço menos 1 ano de dividendos", Formatos.moeda(efetivo), if (PenteFino.dyAlto(a.dyRecorrente)) CorPositivo else Cores.Texto)

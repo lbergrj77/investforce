@@ -46,8 +46,8 @@ private const val EXPLICACAO_CONSIDERACOES =
         "acima do mesmo trimestre do ano anterior. Pontos de atenção: DY recorrente abaixo de " +
         "${PenteFino.DY_BAIXO.toInt()}%, dívida acima de 2x o EBITDA, lucro do trimestre acima de 1,4x ou abaixo de " +
         "0,6x a média de 12 meses, EBIT em queda, alta de ${PenteFino.ALTA_FORTE.toInt()}% ou mais em 12 meses, queda " +
-        "junto com o setor e liquidez corrente abaixo de 1. DY recorrente = mediana dos proventos por ação dos " +
-        "últimos 5 anos, sem os extraordinários, ÷ cotação. A etiqueta 💰 marca DY recorrente de " +
+        "junto com o setor e liquidez corrente abaixo de 1. DY recorrente = o menor entre a mediana de " +
+        "5 anos e a média dos 2 últimos anos de proventos por ação, sem os extraordinários e com o JCP líquido de IR, ÷ cotação. A etiqueta 💰 marca DY recorrente de " +
         "${PenteFino.DY_ALTO.toInt()}% ou mais e mostra o preço efetivo: a cotação menos um ano desses dividendos. Enquanto o aparelho não guarda um ano de histórico, o EBIT " +
         "é comparado com a média de 12 meses. As opiniões de bancos e corretoras não entram: confira as notícias antes " +
         "de decidir."

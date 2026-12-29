@@ -12,6 +12,7 @@ import com.bergforce.investforce.acoesbaratas.AcoesBaratasTela
 import com.bergforce.investforce.comparador.ComparadorTela
 import com.bergforce.investforce.mercado.MercadoViewModel
 import com.bergforce.investforce.radar.RadarDetalheTela
+import com.bergforce.investforce.radar.RadarForaTela
 import com.bergforce.investforce.radar.RadarTela
 import com.bergforce.investforce.simulador.SimuladorTela
 import com.bergforce.investforce.ui.home.InicioTela
@@ -24,6 +25,7 @@ object Rotas {
     const val ACOES_BARATAS = "acoes-baratas"
     const val ACAO_DETALHE = "acoes-baratas/{ticker}"
     const val RADAR = "radar"
+    const val RADAR_FORA = "radar-fora"
     const val RADAR_DETALHE = "radar/{ticker}"
 }
 
@@ -58,7 +60,10 @@ fun Navegacao() {
             AcaoDetalheTela(entrada.arguments?.getString("ticker").orEmpty(), aoVoltar = { nav.popBackStack() })
         }
         composable(Rotas.RADAR) {
-            RadarTela(aoVoltar = { nav.popBackStack() }, abrirDetalhe = { nav.navigate("radar/$it") })
+            RadarTela(aoVoltar = { nav.popBackStack() }, abrirDetalhe = { nav.navigate("radar/$it") }, abrirFora = { nav.navigate(Rotas.RADAR_FORA) })
+        }
+        composable(Rotas.RADAR_FORA) {
+            RadarForaTela(aoVoltar = { nav.popBackStack() })
         }
         composable(Rotas.RADAR_DETALHE) { entrada ->
             RadarDetalheTela(entrada.arguments?.getString("ticker").orEmpty(), aoVoltar = { nav.popBackStack() })

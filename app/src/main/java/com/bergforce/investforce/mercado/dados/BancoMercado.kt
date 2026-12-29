@@ -1,6 +1,7 @@
 package com.bergforce.investforce.mercado.dados
 
 import android.content.Context
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -11,6 +12,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 /** Uma atualização (com sucesso ou não). [entraram] e [sairam] são tickers separados por vírgula. */
@@ -122,6 +125,25 @@ data class RadarEntity(
     val notaPayout: Double,
     val notaRoe: Double,
     val notaDivida: Double,
+    /** Dividendo recorrente por ação, líquido do IR do JCP (base do DY e do Bazin). */
+    @ColumnInfo(defaultValue = "0") val dividendoRecorrente: Double = 0.0,
+    /** O mesmo, antes do IR. */
+    @ColumnInfo(defaultValue = "0") val dividendoRecorrenteBruto: Double = 0.0,
+    /** Parte dos proventos de 5 anos paga como JCP, em %. */
+    @ColumnInfo(defaultValue = "0") val percentualJcp: Double = 0.0,
+    /** Pontos descontados da nota pelos alertas. */
+    @ColumnInfo(defaultValue = "0") val desconto: Double = 0.0,
+    /** DY pelo nível atual do dividendo (categoria "Dividendo em alta"). */
+    @ColumnInfo(defaultValue = "0") val dyAtual: Double = 0.0,
+)
+
+/** Empresa com liquidez que ficou fora do Radar e o motivo. */
+@Entity(tableName = "radar_fora", primaryKeys = ["atualizacaoId", "ticker"], indices = [Index("atualizacaoId")])
+data class RadarForaEntity(
+    val atualizacaoId: Long,
+    val ticker: String,
+    val empresa: String,
+    val motivo: String,
 )
 
 val RadarEntity.margemBazin: Double get() = (precoBazin / cotacao - 1) * 100
@@ -174,6 +196,15 @@ interface MercadoDao {
     @Query("SELECT * FROM radar WHERE atualizacaoId = :id ORDER BY nota DESC, dyRecorrente DESC")
     fun radar(id: Long): Flow<List<RadarEntity>>
 
+    @Query("SELECT * FROM radar_fora WHERE atualizacaoId = :id ORDER BY ticker")
+    fun radarFora(id: Long): Flow<List<RadarForaEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun inserirRadarFora(l: List<RadarForaEntity>)
+
+    @Query("DELETE FROM radar_fora WHERE atualizacaoId NOT IN (SELECT id FROM atualizacao)")
+    suspend fun apagarRadarForaOrfao()
+
     @Query("SELECT * FROM ebit_trimestre")
     suspend fun ebits(): List<EbitTrimestreEntity>
 
@@ -217,12 +248,13 @@ interface MercadoDao {
 const val ATUALIZACOES_GUARDADAS = 10
 
 @Database(
-    entities = [AtualizacaoEntity::class, AcaoBarataEntity::class, RadarEntity::class, EbitTrimestreEntity::class, FundamentosEntity::class],
+    entities = [AtualizacaoEntity::class, AcaoBarataEntity::class, RadarEntity::class, RadarForaEntity::class, EbitTrimestreEntity::class, FundamentosEntity::class],
     // v2: nota do Radar, payout, crescimento e constância dos dividendos, alertas e setor perene
     // v3: Ações baratas com qualidade financeira, observação, F-Score e histórico de fundamentos
     // v4: dados do pente fino (dividend yield, lucros, liquidez corrente, EBIT do ano anterior)
     // v5: DY recorrente na nota das Ações baratas
-    version = 5,
+    // v6: Radar com dividendo recorrente líquido do JCP desconto dos alertas, DY atual e motivos de quem ficou fora (migração sem perder o histórico)
+    version = 6,
     exportSchema = false,
 )
 abstract class BancoMercado : RoomDatabase() {
@@ -232,9 +264,28 @@ abstract class BancoMercado : RoomDatabase() {
         @Volatile
         private var instancia: BancoMercado? = null
 
+        /**
+         * Mantém os balanços e EBITs guardados (o F-Score precisa de um ano deles). O Radar antigo é
+         * apagado porque foi calculado com outras regras: volta na próxima atualização.
+         */
+        private val DE_5_PARA_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                listOf("dividendoRecorrente", "dividendoRecorrenteBruto", "percentualJcp", "desconto", "dyAtual").forEach {
+                    db.execSQL("ALTER TABLE radar ADD COLUMN $it REAL NOT NULL DEFAULT 0")
+                }
+                db.execSQL("DELETE FROM radar")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `radar_fora` (`atualizacaoId` INTEGER NOT NULL, `ticker` TEXT NOT NULL, " +
+                        "`empresa` TEXT NOT NULL, `motivo` TEXT NOT NULL, PRIMARY KEY(`atualizacaoId`, `ticker`))"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_radar_fora_atualizacaoId` ON `radar_fora` (`atualizacaoId`)")
+            }
+        }
+
         fun obter(context: Context): BancoMercado =
             instancia ?: synchronized(this) {
                 instancia ?: Room.databaseBuilder(context.applicationContext, BancoMercado::class.java, "mercado.db")
+                    .addMigrations(DE_5_PARA_6)
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                     .also { instancia = it }

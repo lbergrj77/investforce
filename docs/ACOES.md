@@ -26,7 +26,7 @@ Código: `mercado/` (busca, calendário, banco e tarefa em segundo plano), `acoe
    - patrimônio líquido > 0;
    - dívida líquida/EBITDA ≤ 3 (caixa líquido passa). EBITDA = valor da firma ÷ (EV/EBITDA);
    - EBIT recorrente: reprova se EBIT do trimestre × 4 > 2 × EBIT de 12 meses.
-5. DY recorrente das aprovadas: mesmo histórico de proventos do Radar (`proventos.php`), mediana das 5 últimas janelas de 12 meses, sem os extraordinários, ÷ cotação. Sem histórico, conta como zero.
+5. DY recorrente das aprovadas: mesmo dividendo recorrente do Radar (ver abaixo: ajustado por desdobramentos, sem extraordinários e com o JCP líquido de IR) ÷ cotação. Sem histórico, conta como zero.
 6. Nota de 0 a 100 por percentil entre as aprovadas: EV/EBIT 35%; DY recorrente 15% (EV/EBIT e DY juntos medem o quanto a ação está barata); qualidade financeira 20% (média dos percentis de dívida líquida/EBITDA, com caixa líquido = nota cheia, e de liquidez corrente); ROIC 10%; EBIT estável 10%; liquidez 10% (log do volume).
 7. Carteira de 30: primeiro ficam as ações da carteira anterior que estão até a 45ª posição (faixa de tolerância); as vagas restantes vão para as maiores notas. No máximo 5 ações por setor. As 10 seguintes formam a reserva, com o motivo quando ficaram de fora pelo setor ou pela tolerância.
 8. F-Score adaptado de Piotroski (0 a 8), só informativo: lucro e EBIT/ativo positivos e, contra o balanço de um ano antes (guardado no aparelho), EBIT/ativo maior, endividamento menor, liquidez corrente maior, sem emissão de ações, margem bruta maior e giro do ativo maior. O critério de fluxo de caixa do original fica de fora.
@@ -50,17 +50,36 @@ Segunda aba da tela de Ações baratas. Pega as 15 primeiras da carteira, sem a 
 
 ## Ferramenta 2: Radar de dividendos
 
-- Universo: uma classe por empresa, liquidez ≥ R$ 10 milhões/dia e ROE ≥ 12% (tabela); fora varejo e construção civil; dívida líquida/EBITDA ≤ 2 (não se aplica a bancos e seguradoras, que não têm EBITDA).
-- Anos: janelas de 12 meses contadas a partir de hoje, pela data-com. Proventos com data-com futura não entram no histórico.
+- Universo: uma classe por empresa, liquidez ≥ R$ 10 milhões/dia e ROE ≥ 12% (tabela; quando ela traz 0,00%, como em alguns bancos, usa P/VP ÷ P/L); fora varejo e construção civil; dívida líquida/EBITDA ≤ 2, ou ≤ 3,5 em energia elétrica, saneamento e telecomunicações (não se aplica a bancos e seguradoras, que não têm EBITDA).
+- Desdobramentos, bonificações e grupamentos: o Fundamentus mostra o provento pelo valor da época, sem ajuste (ex.: BBAS3 antes de 16/04/2024). O app busca os eventos na B3 (`ClienteB3`, `GetListedSupplementCompany`) e divide os proventos com data-com até a última data-com do evento. Eventos que faltam na lista da B3 ficam em `EventosAcionarios.COMPLEMENTARES` (ex.: Cemig, 30% em 29/04/2022). Se a B3 não responder, a atualização segue e a ação ganha o alerta "Desdobramentos não conferidos".
+- Anos: janelas de 12 meses até hoje, pela data-com. As fronteiras entre os anos podem andar até 30 dias quando isso reduz claramente a variação (0,10 ou mais no desvio ÷ média): evita dois pagamentos anuais na mesma janela e nenhum na seguinte. Proventos com data-com futura não entram no histórico.
 - Extraordinários: o Fundamentus não os marca. Um pagamento é tratado como extraordinário quando passa sozinho de 2× a mediana da soma anual dos últimos 5 anos.
-- DY recorrente = mediana do dividendo por ação (dividendos + JCP) dos últimos 5 anos ÷ cotação. Piso de 6%, ajustável na tela (fica guardado).
-- Histórico: proventos em pelo menos 8 das últimas 10 janelas; nenhum corte acima de 30% de uma janela para a seguinte nos últimos 5 anos.
-- Preço justo: Bazin = mediana ÷ 0,06; Graham = √(22,5 × LPA × VPA), só com LPA e VPA positivos e P/VP ≤ 3. Margem de segurança = preço justo ÷ cotação − 1.
-- Categorias: "Dividendos" (DY ≥ piso), "Dividendos + Recuperação" (DY ≥ piso e queda de 20% ou mais em 12 meses), "Recuperação" (DY abaixo do piso, queda de 20% ou mais e todos os outros fundamentos ok).
+- JCP: entra líquido de 17,5% de IR na fonte (LC 224/2025, desde 01/01/2026) no DY, no Bazin e no valor do próximo provento. A alíquota atual vale para o histórico todo, porque a conta estima o que se receberia hoje. Payout, cortes, constância e crescimento usam o valor bruto, que é o que a empresa paga. A retenção sobre dividendos altos (mais de R$ 50 mil por mês da mesma empresa) não é considerada.
+- Dividendo recorrente = o menor entre a mediana de 5 anos e a média dos 2 anos mais recentes. DY recorrente = dividendo recorrente líquido ÷ cotação. Piso de 6%, ajustável na tela (fica guardado).
+- Histórico: proventos em pelo menos 8 das últimas 10 janelas, ou nas 5 últimas seguidas (etiqueta "Histórico curto"); nenhum dos 2 últimos anos mais de 30% abaixo da mediana dos 3 anos anteriores a ele. Um ano generoso isolado não vira corte, e uma queda lenta aparece.
+- Preço justo: Bazin = dividendo recorrente líquido ÷ 0,06; Graham = √(22,5 × LPA × VPA), só com LPA e VPA positivos e P/VP ≤ 3. Margem de segurança = preço justo ÷ cotação − 1.
+- Categorias: "Dividendos" (DY ≥ piso), "Dividendos + Recuperação" (DY ≥ piso e queda de 20% ou mais em 12 meses), "Recuperação" (DY abaixo do piso, queda de 20% ou mais e todos os outros fundamentos ok), "Dividendo em alta" (DY recorrente abaixo do piso, mas o menor entre a mediana de 3 anos e a média dos 2 últimos chega ao piso; não entra na nota).
 - Próximas datas-com: proventos já anunciados com data-com ou pagamento depois de hoje.
-- Filtros de qualidade: lucro positivo no trimestre e em 12 meses; crescimento da receita em 5 anos > 0 (quando o Fundamentus informa); liquidez corrente > 1 (não se aplica a bancos e seguradoras).
-- Nota de 0 a 100, por percentil entre as ações com fundamentos ok: DY recorrente 30%; constância dos dividendos 20% (desvio-padrão ÷ média dos 5 anos, menor é melhor); crescimento do dividendo 15% (média dos 2 anos mais recentes contra a dos anos 4 e 5, ao ano); payout 15% (mediana do dividendo ÷ LPA, menor é melhor); ROE 10%; endividamento 10% (caixa líquido = 100; bancos e seguradoras = 50, neutro). A lista sai ordenada pela nota.
-- Alertas (não eliminam): payout acima de 90%; possível armadilha de dividendos (queda de 20% ou mais em 12 meses e lucro do trimestre × 4 abaixo do lucro de 12 meses).
+- Filtros de qualidade: lucro positivo no trimestre e em 12 meses; liquidez corrente > 1, ou > 0,7 em energia, saneamento e telecomunicações (não se aplica a bancos e seguradoras).
+- Nota de 0 a 100, por faixas fixas em linha reta (não depende das outras ações):
+
+  | Critério | Peso | Nota 0 | Nota 100 |
+  |---|---|---|---|
+  | DY recorrente líquido | 30% | 3% | 10% |
+  | Constância (desvio-padrão ÷ média de 5 anos) | 20% | 0,50 | 0,05 |
+  | Crescimento do dividendo ao ano (anos 1–2 contra 4–5) | 15% | −5% | 10% |
+  | Payout (recorrente bruto ÷ LPA) | 15% | 0% ou 110% | de 30% a 70% |
+  | ROE | 10% | 10% | 25% |
+  | Dívida líquida/EBITDA | 10% | teto do setor | zero ou caixa líquido |
+
+  Bancos e seguradoras têm 50 (neutro) no endividamento. A lista sai ordenada pela nota.
+- Alertas (não eliminam, mas descontam pontos): payout acima de 90% (−5); possível armadilha de dividendos (−15), com queda de 20% ou mais em 12 meses e lucro do trimestre × 4 abaixo do lucro de 12 meses; receita em queda em 5 anos (−5, ou −10 se cair 10% ou mais ao ano). Crescimento de "0,00%" na tabela é dado ausente.
+- Dados inconsistentes: receita de 12 meses menor que a do trimestre é erro do Fundamentus (ex.: TIMS3 em dez/2026). A empresa fica de fora com esse motivo.
+- "Por que ficou de fora": o primeiro filtro em que caiu cada empresa com liquidez, guardado em `radar_fora`.
+- Teste com o passado (dez/2026): 16 empresas, fins de 2021 a 2025, 71 casos; dividendo previsto contra a média paga nos 2 anos seguintes (1 ano nos casos mais recentes). "Frustrou" = pagou mais de 30% abaixo do previsto.
+  - Entre os aprovados no corte de 2 anos (45): mediana de 5 anos (atual) frustrou 2; mediana de 3 anos, 6; repetir os últimos 12 meses, 9. Por isso a nota usa a de 5 anos.
+  - Olhar cortes de 4 anos aprovava só 28 casos, com as mesmas 2 frustrações. Os 17 liberados não frustraram nenhuma vez.
+  - Limites: amostra pequena, com empresas conhecidas de hoje; não testa ROE, dívida, preço nem retorno.
 - Etiqueta e filtro opcional "Setor perene": energia elétrica, saneamento, bancos, seguros e telecomunicações.
 
 ## Rodapé

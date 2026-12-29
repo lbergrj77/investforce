@@ -12,6 +12,7 @@ import com.bergforce.investforce.mercado.dados.AcaoBarataEntity
 import com.bergforce.investforce.mercado.dados.AtualizacaoEntity
 import com.bergforce.investforce.mercado.dados.BancoMercado
 import com.bergforce.investforce.mercado.dados.RadarEntity
+import com.bergforce.investforce.mercado.dados.RadarForaEntity
 import com.bergforce.investforce.radar.RadarCalculo
 import com.bergforce.investforce.util.Armazenamento
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -56,6 +57,10 @@ class MercadoViewModel(app: Application) : AndroidViewModel(app) {
 
     val radar: StateFlow<List<RadarEntity>?> = dao.ultimaComSucesso()
         .flatMapLatest { a -> if (a == null) flowOf(emptyList()) else dao.radar(a.id) }
+        .stateIn(viewModelScope, inicio, null)
+
+    val radarFora: StateFlow<List<RadarForaEntity>?> = dao.ultimaComSucesso()
+        .flatMapLatest { a -> if (a == null) flowOf(emptyList()) else dao.radarFora(a.id) }
         .stateIn(viewModelScope, inicio, null)
 
     private val trabalhos = WorkManager.getInstance(app)
