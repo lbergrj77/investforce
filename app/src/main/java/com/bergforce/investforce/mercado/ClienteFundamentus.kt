@@ -15,6 +15,7 @@ import java.nio.charset.Charset
  */
 class ClienteFundamentus(
     private val intervaloMs: Long = INTERVALO_PADRAO_MS,
+    private val b3: ClienteB3 = ClienteB3(),
 ) : FonteMercado {
 
     private var ultima = 0L
@@ -31,6 +32,11 @@ class ClienteFundamentus(
 
     override suspend fun proventos(ticker: String): List<Provento> =
         LeitorFundamentus.lerProventos(baixar("$BASE/proventos.php?papel=${codificar(ticker)}&tipo=2"))
+
+    override suspend fun eventos(ticker: String): List<EventoAcionario> {
+        delay(intervaloMs)
+        return b3.eventos(ticker)
+    }
 
     private fun codificar(t: String) = URLEncoder.encode(t, "UTF-8")
 
@@ -77,7 +83,7 @@ class ClienteFundamentus(
         const val INTERVALO_PADRAO_MS = 800L
         private const val TIMEOUT_MS = 20_000
         private const val TENTATIVAS = 2
-        private const val USER_AGENT =
+        const val USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
     }
 }

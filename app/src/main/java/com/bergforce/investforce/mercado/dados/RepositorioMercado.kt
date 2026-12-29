@@ -138,6 +138,10 @@ class RepositorioMercado(
                     notaPayout = n.payout,
                     notaRoe = n.roe,
                     notaDivida = n.divida,
+                    dividendoRecorrente = a.historico.recorrenteLiquido,
+                    dividendoRecorrenteBruto = a.historico.recorrenteBruto,
+                    percentualJcp = a.historico.percentualJcp,
+                    desconto = n.desconto,
                 )
             })
             dao.inserirEbits(r.ebits.map { EbitTrimestreEntity(it.ticker, it.dataBalanco.toString(), it.ebit) })

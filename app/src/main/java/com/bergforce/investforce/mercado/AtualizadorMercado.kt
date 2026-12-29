@@ -7,6 +7,7 @@ import com.bergforce.investforce.acoesbaratas.Pontuada
 import com.bergforce.investforce.radar.AvaliadaRadar
 import com.bergforce.investforce.radar.RadarPontuada
 import com.bergforce.investforce.radar.RadarCalculo
+import kotlinx.coroutines.CancellationException
 import java.time.LocalDate
 
 /** De onde vêm os dados. No app é o Fundamentus; nos testes, uma fonte falsa. */
@@ -15,6 +16,8 @@ interface FonteMercado {
     suspend fun resultado(setorId: Int? = null): List<LinhaResultado>
     suspend fun detalhes(ticker: String): Detalhes?
     suspend fun proventos(ticker: String): List<Provento>
+    /** Desdobramentos, bonificações e grupamentos da empresa. */
+    suspend fun eventos(ticker: String): List<EventoAcionario> = emptyList()
 }
 
 /** Ação da carteira (ou da reserva) com alerta, marca de novidade e F-Score (informativo). */
@@ -57,11 +60,38 @@ class AtualizadorMercado(
     private val cacheProventos = mutableMapOf<String, List<Provento>>()
     private var requisicoes = 0
 
+    /** Tickers em que a B3 não respondeu: os proventos podem estar sem o ajuste de desdobramento. */
+    private val semEventos = mutableSetOf<String>()
+    private var falhasSeguidasB3 = 0
+
+    /** Proventos já ajustados pelos desdobramentos, bonificações e grupamentos. */
     private suspend fun proventos(ticker: String): List<Provento> =
         cacheProventos[ticker] ?: run {
             requisicoes++
-            fonte.proventos(ticker).also { cacheProventos[ticker] = it }
+            val brutos = fonte.proventos(ticker)
+            EventosAcionarios.ajustar(brutos, eventos(ticker, brutos)).also { cacheProventos[ticker] = it }
         }
+
+    /** A B3 fora do ar não derruba a atualização: depois de 3 falhas seguidas, para de tentar. */
+    private suspend fun eventos(ticker: String, proventos: List<Provento>): List<EventoAcionario> {
+        if (proventos.isEmpty()) return emptyList()
+        var daB3 = emptyList<EventoAcionario>()
+        if (falhasSeguidasB3 < MAX_FALHAS_B3) {
+            requisicoes++
+            try {
+                daB3 = fonte.eventos(ticker)
+                falhasSeguidasB3 = 0
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                falhasSeguidasB3++
+                semEventos += ticker
+            }
+        } else {
+            semEventos += ticker
+        }
+        return EventosAcionarios.completar(ticker, daB3)
+    }
 
     private suspend fun detalhes(ticker: String): Detalhes? =
         if (cacheDetalhes.containsKey(ticker)) cacheDetalhes[ticker]
@@ -96,7 +126,7 @@ class AtualizadorMercado(
         val comDy = aprovadas.mapIndexed { i, c ->
             progresso("Ações baratas: dividendos de ${c.ticker} (${i + 1}/${aprovadas.size})")
             val h = runCatching { RadarCalculo.historico(proventos(c.ticker), hoje) }.getOrNull()
-            c.copy(dyRecorrente = h?.let { if (c.cotacao > 0) it.medianaCincoAnos / c.cotacao * 100 else null })
+            c.copy(dyRecorrente = h?.let { if (c.cotacao > 0) it.recorrenteLiquido / c.cotacao * 100 else null })
         }
         val pontuadas = AcoesBaratasCalculo.montarCarteira(AcoesBaratasCalculo.pontuar(comDy), carteiraAnterior)
 
@@ -107,7 +137,8 @@ class AtualizadorMercado(
             progresso("Radar de dividendos: analisando ${l.ticker} (${i + 1}/${universoRadar.size})")
             val d = detalhes(l.ticker) ?: continue
             if (RadarCalculo.filtroDetalhes(d, l) != null) continue
-            RadarCalculo.avaliar(l, d, proventos(l.ticker), hoje)?.let { radar += it }
+            val p = proventos(l.ticker)
+            RadarCalculo.avaliar(l, d, p, hoje)?.let { radar += it.copy(eventosConferidos = l.ticker !in semEventos) }
         }
 
         // ---------------- Alertas de queda (precisam dos pares do setor)
@@ -159,5 +190,6 @@ class AtualizadorMercado(
 
     companion object {
         const val MAX_PARES = 8
+        const val MAX_FALHAS_B3 = 3
     }
 }

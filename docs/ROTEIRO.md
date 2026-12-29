@@ -70,6 +70,8 @@ Especificação: [COMPARADOR.md](COMPARADOR.md).
 - [x] Ações baratas: aba "Considerações" com o pente fino das 15 primeiras sem queda própria (pontos fortes, pontos de atenção e três grupos).
 - [x] Ações baratas: DY de 12 meses nos cartões, etiqueta 💰 para DY ≥ 8% e preço menos 12 meses de dividendos no detalhe.
 - [x] Ações baratas: DY recorrente (5 anos, sem extraordinários) na nota com peso de 15%; EV/EBIT passa a 35%.
+- [x] Radar e Ações baratas: proventos ajustados por desdobramentos e bonificações (B3), JCP líquido de IR e dividendo recorrente prudente.
+- [x] Radar de dividendos: nota por faixas fixas, payout ideal de 30% a 70%, desconto pelos alertas, corte contra a mediana de 3 anos e limites de dívida por setor.
 - [ ] Ativar o F-Score na nota quando houver 1 ano de histórico (dez/2027).
 - [ ] Conferir no celular a primeira atualização completa (tempo de busca e números contra o Fundamentus).
 - [ ] Widget na tela inicial com a Selic e o CDI do dia.

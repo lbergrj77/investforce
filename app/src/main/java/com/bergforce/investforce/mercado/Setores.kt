@@ -65,6 +65,17 @@ object Setores {
         return PERENE.any { t.contains(it) }
     }
 
+    /**
+     * Energia elétrica, saneamento e telecomunicações: receita previsível e muito investimento
+     * financiado, então convivem com mais dívida e menos liquidez corrente.
+     */
+    fun ehServicoPublico(setor: String, subsetor: String): Boolean {
+        val t = norm(setor) + "|" + norm(subsetor)
+        return SERVICO_PUBLICO.any { t.contains(it) }
+    }
+
+    private val SERVICO_PUBLICO = listOf("energiaeletrica", "aguaesaneamento", "saneamento", "telecomunicacoes", "telefonia")
+
     private val PERENE = listOf(
         "energiaeletrica",
         "agua",

@@ -80,7 +80,22 @@ data class Provento(
     val valorPorAcao: Double,
     val tipo: String,
     val dataPagamento: LocalDate?,
-)
+) {
+    /** Juros sobre capital próprio (no Fundamentus: "JRS CAP PROPRIO"). */
+    val ehJcp: Boolean
+        get() = LeitorFundamentus.chave(tipo).let { it.startsWith("jrs") || it.startsWith("juros") || it.startsWith("jcp") }
+
+    /** Valor que cai na conta da pessoa física: o JCP já com o imposto retido na fonte. */
+    val valorLiquido: Double get() = if (ehJcp) valorPorAcao * (1 - IR_JCP) else valorPorAcao
+
+    companion object {
+        /**
+         * IR na fonte sobre JCP: 17,5% desde 1º/1/2026 (Lei Complementar 224/2025; antes, 15%).
+         * Vale para o histórico todo, porque a conta estima o que um provento igual renderia hoje.
+         */
+        const val IR_JCP = 0.175
+    }
+}
 
 /**
  * Leitura das páginas do Fundamentus (HTML). Kotlin puro, sem `android.*`, para rodar nos testes.

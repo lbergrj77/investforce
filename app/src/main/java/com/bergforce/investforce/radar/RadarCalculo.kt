@@ -10,16 +10,22 @@ import kotlin.math.sqrt
 
 /** Histórico de proventos em janelas de 12 meses, da mais recente (índice 0) para a mais antiga. */
 data class HistoricoProventos(
-    /** Soma por ação em cada janela de 12 meses, sem os extraordinários. 10 janelas. */
+    /** Soma bruta por ação em cada janela de 12 meses, sem os extraordinários. 10 janelas. */
     val porAno: List<Double>,
-    /** Mediana das 5 janelas mais recentes. */
+    /** Mediana bruta das 5 janelas mais recentes. */
     val medianaCincoAnos: Double,
     /** Em quantas das 10 janelas houve provento. */
     val anosComProventos: Int,
-    /** Maior corte de uma janela para a seguinte nos últimos 5 anos (0,35 = 35%). */
+    /** Maior queda de uma janela contra a mediana das 3 anteriores a ela, em 5 anos (0,35 = 35%). */
     val maiorCorte: Double,
     /** Pagamentos tratados como extraordinários e deixados de fora. */
     val extraordinarios: Int,
+    /** Dividendo recorrente bruto: o menor entre a mediana de 5 anos e a média dos 2 últimos. */
+    val recorrenteBruto: Double,
+    /** O mesmo, com o JCP já líquido do imposto retido na fonte. */
+    val recorrenteLiquido: Double,
+    /** Quanto dos proventos de 5 anos veio como JCP, em %. */
+    val percentualJcp: Double,
 )
 
 enum class Categoria(val titulo: String) {
@@ -41,7 +47,7 @@ data class AvaliadaRadar(
     val caixaLiquido: Boolean,
     val variacao12m: Double?,
     val historico: HistoricoProventos,
-    /** DY recorrente em %: mediana do dividendo por ação de 5 anos ÷ cotação. */
+    /** DY recorrente em %: dividendo recorrente líquido do IR do JCP ÷ cotação. */
     val dyRecorrente: Double,
     val precoBazin: Double,
     val precoGraham: Double?,
@@ -49,7 +55,7 @@ data class AvaliadaRadar(
     val proximoValor: Double?,
     val proximoPagamento: LocalDate?,
     val subsetor: String = "",
-    /** Payout em %: mediana do dividendo de 5 anos ÷ LPA. null sem lucro por ação positivo. */
+    /** Payout em %: dividendo recorrente bruto ÷ LPA. null sem lucro por ação positivo. */
     val payout: Double? = null,
     /** Crescimento anual do dividendo em %: média dos 2 anos mais recentes contra a dos anos 4 e 5. */
     val crescimentoDividendo: Double? = null,
@@ -58,19 +64,34 @@ data class AvaliadaRadar(
     /** Lucro do trimestre × 4 abaixo do lucro de 12 meses. */
     val lucroCaindo: Boolean = false,
     val perene: Boolean = false,
+    /** Setor com teto de dívida maior (energia, saneamento e telecomunicações). */
+    val servicoPublico: Boolean = false,
+    /** false = a B3 não respondeu e um desdobramento pode estar sem ajuste. */
+    val eventosConferidos: Boolean = true,
 ) {
     /** Margem de segurança: preço justo ÷ cotação − 1, em %. */
     val margemBazin: Double get() = (precoBazin / cotacao - 1) * 100
     val margemGraham: Double? get() = precoGraham?.let { (it / cotacao - 1) * 100 }
 
-    /** Alertas (não eliminam): payout alto e possível armadilha de dividendos. */
+    val payoutAlto: Boolean get() = payout != null && payout > RadarCalculo.PAYOUT_ALERTA
+    val possivelArmadilha: Boolean get() = (variacao12m ?: 0.0) <= RadarCalculo.QUEDA_RECUPERACAO && lucroCaindo
+
+    /** Pontos descontados da nota pelos alertas. */
+    val desconto: Double
+        get() = (if (payoutAlto) RadarCalculo.DESCONTO_PAYOUT else 0.0) +
+            (if (possivelArmadilha) RadarCalculo.DESCONTO_ARMADILHA else 0.0)
+
+    /** Alertas: não eliminam. Payout alto e possível armadilha descontam pontos da nota. */
     val alertas: List<String>
         get() = buildList {
-            if (payout != null && payout > RadarCalculo.PAYOUT_ALERTA) {
-                add("Payout alto: paga ${payout.toInt()}% do lucro por ação; o dividendo pode não se manter.")
+            if (payoutAlto) {
+                add("Payout alto: paga ${payout?.toInt()}% do lucro por ação; o dividendo pode não se manter.")
             }
-            if ((variacao12m ?: 0.0) <= RadarCalculo.QUEDA_RECUPERACAO && lucroCaindo) {
+            if (possivelArmadilha) {
                 add("Possível armadilha de dividendos: o preço caiu ${(-(variacao12m ?: 0.0)).toInt()}% em 12 meses e o lucro do trimestre está abaixo da média dos últimos 12 meses. O DY alto pode vir da queda.")
+            }
+            if (!eventosConferidos) {
+                add("Desdobramentos não conferidos: a B3 não respondeu nesta atualização. Se a empresa desdobrou as ações nos últimos anos, o dividendo recorrente pode estar acima do real.")
             }
         }
 }
@@ -83,11 +104,13 @@ data class NotasRadar(
     val payout: Double,
     val roe: Double,
     val divida: Double,
+    /** Pontos descontados pelos alertas. */
+    val desconto: Double = 0.0,
 ) {
     val final: Double
-        get() = dy * RadarCalculo.PESO_DY + constancia * RadarCalculo.PESO_CONSTANCIA +
+        get() = (dy * RadarCalculo.PESO_DY + constancia * RadarCalculo.PESO_CONSTANCIA +
             crescimento * RadarCalculo.PESO_CRESCIMENTO + payout * RadarCalculo.PESO_PAYOUT +
-            roe * RadarCalculo.PESO_ROE + divida * RadarCalculo.PESO_DIVIDA
+            roe * RadarCalculo.PESO_ROE + divida * RadarCalculo.PESO_DIVIDA - desconto).coerceAtLeast(0.0)
 }
 
 data class RadarPontuada(val avaliada: AvaliadaRadar, val notas: NotasRadar)
@@ -100,6 +123,8 @@ object RadarCalculo {
     const val PISO_DY_PADRAO = 6.0
     const val ROE_MINIMO = 12.0
     const val DIVIDA_MAXIMA = 2.0
+    /** Energia, saneamento e telecomunicações. */
+    const val DIVIDA_MAXIMA_SERVICO_PUBLICO = 3.5
     const val LIQUIDEZ_MINIMA = 10_000_000.0
     const val ANOS_HISTORICO = 10
     const val ANOS_MINIMOS_COM_PROVENTOS = 8
@@ -115,7 +140,15 @@ object RadarCalculo {
     const val FATOR_EXTRAORDINARIO = 2.0
 
     const val LIQUIDEZ_CORRENTE_MINIMA = 1.0
+    const val LIQUIDEZ_CORRENTE_MINIMA_SERVICO_PUBLICO = 0.7
     const val PAYOUT_ALERTA = 90.0
+    const val DESCONTO_PAYOUT = 5.0
+    const val DESCONTO_ARMADILHA = 15.0
+
+    /** As fronteiras entre os anos podem andar até estes dias (ver [historico]). */
+    const val DESVIO_MAXIMO_DIAS = 30
+    /** Só anda se a variação entre os anos cair pelo menos isto. */
+    const val GANHO_MINIMO_DESVIO = 0.10
 
     const val PESO_DY = 0.30
     const val PESO_CONSTANCIA = 0.20
@@ -143,15 +176,23 @@ object RadarCalculo {
         val l12 = d.lucro12m
         if (l3 == null || l3 <= 0 || l12 == null || l12 <= 0) return "lucro não positivo no trimestre ou em 12 meses"
         val financeiro = Setores.ehFinanceiro(d.setor, d.subsetor)
+        val servicoPublico = Setores.ehServicoPublico(d.setor, d.subsetor)
         if (!financeiro) {
             val lc = l?.liquidezCorrente
-            if (lc != null && lc <= LIQUIDEZ_CORRENTE_MINIMA) return "liquidez corrente até 1"
+            val minima = if (servicoPublico) LIQUIDEZ_CORRENTE_MINIMA_SERVICO_PUBLICO else LIQUIDEZ_CORRENTE_MINIMA
+            if (lc != null && lc <= minima) return "liquidez corrente até ${rotulo(minima)}"
         }
         val e = Indicadores.endividamento(d)
         if (e.razao == null && !e.caixaLiquido && financeiro) return null
-        if (!e.passa(DIVIDA_MAXIMA)) return "dívida líquida/EBITDA acima de 2"
+        val teto = tetoDivida(servicoPublico)
+        if (!e.passa(teto)) return "dívida líquida/EBITDA acima de ${rotulo(teto)}"
         return null
     }
+
+    fun tetoDivida(servicoPublico: Boolean): Double = if (servicoPublico) DIVIDA_MAXIMA_SERVICO_PUBLICO else DIVIDA_MAXIMA
+
+    /** 2.0 → "2"; 3.5 → "3,5". */
+    private fun rotulo(v: Double): String = if (v % 1.0 == 0.0) v.toInt().toString() else v.toString().replace('.', ',')
 
     /** Crescimento anual do dividendo, em %: média dos anos 1–2 contra a dos anos 4–5 (3 anos de distância). */
     fun crescimentoDividendo(porAno: List<Double>): Double? {
@@ -171,70 +212,108 @@ object RadarCalculo {
         return sqrt(variancia) / media
     }
 
-    fun payout(medianaDividendo: Double, lpa: Double?): Double? =
-        if (lpa != null && lpa > 0) medianaDividendo / lpa * 100 else null
+    fun payout(dividendoRecorrente: Double, lpa: Double?): Double? =
+        if (lpa != null && lpa > 0) dividendoRecorrente / lpa * 100 else null
 
-    /**
-     * Nota de 0 a 100 por percentil entre as ações com fundamentos ok: DY recorrente 30%,
-     * constância 20%, crescimento do dividendo 15%, payout 15% (menor é melhor), ROE 10% e
-     * endividamento 10% (caixa líquido = nota cheia; bancos e seguradoras = 50, neutro).
-     * Devolve da maior para a menor nota.
-     */
-    fun pontuar(lista: List<AvaliadaRadar>): List<RadarPontuada> {
-        if (lista.isEmpty()) return emptyList()
-        val pDy = Indicadores.percentis(lista.map { it.dyRecorrente }, maiorMelhor = true)
-        val pConst = Indicadores.percentis(lista.map { it.variacaoDividendo }, maiorMelhor = false)
-        val pCresc = Indicadores.percentis(lista.map { it.crescimentoDividendo ?: Double.NEGATIVE_INFINITY }, maiorMelhor = true)
-        val pPayout = Indicadores.percentis(lista.map { it.payout ?: Double.POSITIVE_INFINITY }, maiorMelhor = false)
-        val pRoe = Indicadores.percentis(lista.map { it.roe }, maiorMelhor = true)
-        val pDiv = Indicadores.percentis(
-            lista.map { if (it.caixaLiquido) -1.0 else it.dividaEbitda ?: 0.0 },
-            maiorMelhor = false,
-        ).mapIndexed { i, p ->
-            val a = lista[i]
-            when {
-                a.caixaLiquido -> 1.0
-                a.dividaEbitda == null -> 0.5
-                else -> p
-            }
-        }
-        return lista.mapIndexed { i, a ->
-            RadarPontuada(
-                a,
-                NotasRadar(
-                    dy = pDy[i] * 100,
-                    constancia = pConst[i] * 100,
-                    crescimento = pCresc[i] * 100,
-                    payout = pPayout[i] * 100,
-                    roe = pRoe[i] * 100,
-                    divida = pDiv[i] * 100,
-                ),
-            )
-        }.sortedWith(compareByDescending<RadarPontuada> { it.notas.final }.thenByDescending { it.avaliada.dyRecorrente })
+    /** Nota de 0 a 100 em linha reta: [zero] vale 0 e [cem] vale 100 (funciona nos dois sentidos). */
+    private fun faixa(v: Double, zero: Double, cem: Double): Double =
+        if (v.isFinite()) ((v - zero) / (cem - zero) * 100).coerceIn(0.0, 100.0) else 0.0
+
+    fun notaDy(dy: Double): Double = faixa(dy, zero = 3.0, cem = 10.0)
+
+    fun notaConstancia(variacao: Double): Double = faixa(variacao, zero = 0.50, cem = 0.05)
+
+    /** Sem base de comparação = 0. */
+    fun notaCrescimento(crescimento: Double?): Double = crescimento?.let { faixa(it, zero = -5.0, cem = 10.0) } ?: 0.0
+
+    /** Cheia entre 30% e 70% do lucro; cai até 0 em 0% (quase não distribui) e em 110% (paga mais do que lucra). */
+    fun notaPayout(payout: Double?): Double = when {
+        payout == null -> 0.0
+        payout < 30 -> faixa(payout, zero = 0.0, cem = 30.0)
+        payout <= 70 -> 100.0
+        else -> faixa(payout, zero = 110.0, cem = 70.0)
     }
 
-    /** Início (exclusivo) e fim (inclusivo) da janela k de 12 meses: (hoje − k−1 anos, hoje − k anos]. */
-    private fun janela(hoje: LocalDate, k: Int): Pair<LocalDate, LocalDate> =
-        hoje.minusYears((k + 1).toLong()) to hoje.minusYears(k.toLong())
+    fun notaRoe(roe: Double): Double = faixa(roe, zero = 10.0, cem = 25.0)
 
+    /** Caixa líquido = 100; no teto do setor = 0; bancos e seguradoras = 50, neutro. */
+    fun notaDivida(a: AvaliadaRadar): Double = when {
+        a.caixaLiquido -> 100.0
+        a.dividaEbitda == null -> 50.0
+        else -> faixa(a.dividaEbitda, zero = tetoDivida(a.servicoPublico), cem = 0.0)
+    }
+
+    /**
+     * Nota de 0 a 100 por faixas fixas, então a nota de uma ação não muda quando outra entra ou sai
+     * da lista: DY recorrente 30%, constância 20%, crescimento do dividendo 15%, payout 15%, ROE 10% e
+     * endividamento 10%, menos o desconto dos alertas. Devolve da maior para a menor nota.
+     */
+    fun pontuar(lista: List<AvaliadaRadar>): List<RadarPontuada> = lista.map { a ->
+        RadarPontuada(
+            a,
+            NotasRadar(
+                dy = notaDy(a.dyRecorrente),
+                constancia = notaConstancia(a.variacaoDividendo),
+                crescimento = notaCrescimento(a.crescimentoDividendo),
+                payout = notaPayout(a.payout),
+                roe = notaRoe(a.roe),
+                divida = notaDivida(a),
+                desconto = a.desconto,
+            ),
+        )
+    }.sortedWith(compareByDescending<RadarPontuada> { it.notas.final }.thenByDescending { it.avaliada.dyRecorrente })
+
+    /**
+     * Soma de cada janela de 12 meses até [hoje]. [desvio] move as fronteiras entre os anos, em dias;
+     * o fim da janela mais recente é sempre hoje.
+     */
+    private fun somas(lista: List<Provento>, hoje: LocalDate, desvio: Int, valor: (Provento) -> Double): List<Double> {
+        fun fronteira(k: Int) = if (k == 0) hoje else hoje.minusYears(k.toLong()).plusDays(desvio.toLong())
+        return (0 until ANOS_HISTORICO).map { k ->
+            val ini = fronteira(k + 1)
+            val fim = fronteira(k)
+            lista.filter { it.dataCom.isAfter(ini) && !it.dataCom.isAfter(fim) }.sumOf(valor)
+        }
+    }
+
+    /**
+     * Quem paga sempre na mesma época, com a data-com variando alguns dias, pode ter dois pagamentos
+     * numa janela e nenhum na outra, conforme o dia da consulta. Procura o menor deslocamento das
+     * fronteiras que deixa os anos mais parecidos e só o usa quando a diferença é clara.
+     */
+    private fun melhorDesvio(lista: List<Provento>, hoje: LocalDate): Int {
+        fun variacao(d: Int) = variacaoDividendo(somas(lista, hoje, d) { it.valorPorAcao })
+        val semDesvio = variacao(0)
+        if (!semDesvio.isFinite()) return 0
+        val melhor = (-DESVIO_MAXIMO_DIAS..DESVIO_MAXIMO_DIAS).minWithOrNull(compareBy<Int> { Math.round(variacao(it) * 1e6) }.thenBy { Math.abs(it) }) ?: 0
+        return if (semDesvio - variacao(melhor) >= GANHO_MINIMO_DESVIO) melhor else 0
+    }
+
+    /** O menor entre a mediana de 5 anos e a média dos 2 mais recentes: não carrega um passado melhor que o presente. */
+    private fun recorrente(porAno: List<Double>): Double =
+        minOf(Indicadores.mediana(porAno.take(5)) ?: 0.0, porAno.take(2).average())
+
+    /** [proventos] já ajustados pelos desdobramentos ([com.bergforce.investforce.mercado.EventosAcionarios.ajustar]). */
     fun historico(proventos: List<Provento>, hoje: LocalDate): HistoricoProventos {
         val passados = proventos.filter { !it.dataCom.isAfter(hoje) }
-        fun somas(lista: List<Provento>) = (0 until ANOS_HISTORICO).map { k ->
-            val (ini, fim) = janela(hoje, k)
-            lista.filter { it.dataCom.isAfter(ini) && !it.dataCom.isAfter(fim) }.sumOf { it.valorPorAcao }
-        }
         // 1ª passada: mediana anual com tudo, para achar os extraordinários
-        val brutas = somas(passados)
+        val brutas = somas(passados, hoje, melhorDesvio(passados, hoje)) { it.valorPorAcao }
         val medianaBruta = Indicadores.mediana(brutas.take(5)) ?: 0.0
-        val inicio5 = janela(hoje, 4).first
+        val inicio5 = hoje.minusYears(5).minusDays(DESVIO_MAXIMO_DIAS.toLong())
         val extra = if (brutas.take(5).count { it > 0 } >= 3 && medianaBruta > 0) {
             passados.filter { it.dataCom.isAfter(inicio5) && it.valorPorAcao > FATOR_EXTRAORDINARIO * medianaBruta }
         } else emptyList()
-        val porAno = somas(passados - extra.toSet())
-        var maiorCorte = 0.0
-        for (k in 0 until 4) {
-            val anterior = porAno[k + 1]
-            if (anterior > 0) maiorCorte = maxOf(maiorCorte, 1 - porAno[k] / anterior)
+        val recorrentes = passados - extra.toSet()
+        val desvio = melhorDesvio(recorrentes, hoje)
+        val porAno = somas(recorrentes, hoje, desvio) { it.valorPorAcao }
+        val liquidoPorAno = somas(recorrentes, hoje, desvio) { it.valorLiquido }
+        val jcpPorAno = somas(recorrentes.filter { it.ehJcp }, hoje, desvio) { it.valorPorAcao }
+        val total5 = porAno.take(5).sum()
+        // Contra a mediana dos 3 anos anteriores: um ano generoso isolado não vira "corte" no ano
+        // seguinte, e uma queda lenta, ano após ano, aparece.
+        val maiorCorte = (0 until 4).maxOf { k ->
+            val base = Indicadores.mediana(porAno.subList(k + 1, k + 4)) ?: 0.0
+            if (base > 0) (1 - porAno[k] / base).coerceAtLeast(0.0) else 0.0
         }
         return HistoricoProventos(
             porAno = porAno,
@@ -242,14 +321,17 @@ object RadarCalculo {
             anosComProventos = porAno.count { it > 0 },
             maiorCorte = maiorCorte,
             extraordinarios = extra.size,
+            recorrenteBruto = recorrente(porAno),
+            recorrenteLiquido = recorrente(liquidoPorAno),
+            percentualJcp = if (total5 > 0) jcpPorAno.take(5).sum() / total5 * 100 else 0.0,
         )
     }
 
-    /** Filtros do histórico: 8 de 10 anos com proventos e nenhum corte acima de 30% em 5 anos. */
+    /** Filtros do histórico: 8 de 10 anos com proventos e nenhum corte acima de 30% (contra a mediana dos 3 anos anteriores) em 5 anos. */
     fun filtroHistorico(h: HistoricoProventos): String? = when {
         h.anosComProventos < ANOS_MINIMOS_COM_PROVENTOS -> "pagou proventos em só ${h.anosComProventos} dos últimos 10 anos"
-        h.maiorCorte > CORTE_MAXIMO + 1e-9 -> "cortou ${(h.maiorCorte * 100).toInt()}% de um ano para o outro"
-        h.medianaCincoAnos <= 0 -> "sem proventos recorrentes"
+        h.maiorCorte > CORTE_MAXIMO + 1e-9 -> "cortou ${Math.round(h.maiorCorte * 100)}% em relação aos anos anteriores"
+        h.recorrenteBruto <= 0 -> "sem proventos recorrentes"
         else -> null
     }
 
@@ -260,7 +342,7 @@ object RadarCalculo {
         return sqrt(22.5 * lpa * vpa)
     }
 
-    fun precoBazin(medianaDividendo: Double): Double = medianaDividendo / TAXA_BAZIN
+    fun precoBazin(dividendoRecorrente: Double): Double = dividendoRecorrente / TAXA_BAZIN
 
     /** Avalia uma ação que já passou nos filtros de tabela e de detalhes. null = reprovada no histórico. */
     fun avaliar(l: LinhaResultado, d: Detalhes, proventos: List<Provento>, hoje: LocalDate): AvaliadaRadar? {
@@ -281,18 +363,19 @@ object RadarCalculo {
             caixaLiquido = e.caixaLiquido,
             variacao12m = d.variacao12m,
             historico = h,
-            dyRecorrente = h.medianaCincoAnos / cotacao * 100,
-            precoBazin = precoBazin(h.medianaCincoAnos),
+            dyRecorrente = h.recorrenteLiquido / cotacao * 100,
+            precoBazin = precoBazin(h.recorrenteLiquido),
             precoGraham = precoGraham(d.lpa, d.vpa, d.pvp ?: l.pvp),
             proximaDataCom = futuro?.dataCom?.takeIf { it.isAfter(hoje) },
-            proximoValor = futuro?.valorPorAcao,
+            proximoValor = futuro?.valorLiquido,
             proximoPagamento = futuro?.dataPagamento,
             subsetor = d.subsetor,
-            payout = payout(h.medianaCincoAnos, d.lpa),
+            payout = payout(h.recorrenteBruto, d.lpa),
             crescimentoDividendo = crescimentoDividendo(h.porAno),
             variacaoDividendo = variacaoDividendo(h.porAno),
             lucroCaindo = (d.lucro3m ?: 0.0) * 4 < (d.lucro12m ?: 0.0),
             perene = Setores.ehPerene(d.setor, d.subsetor),
+            servicoPublico = Setores.ehServicoPublico(d.setor, d.subsetor),
         )
     }
 

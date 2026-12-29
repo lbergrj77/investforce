@@ -38,8 +38,8 @@ data class Candidata(
     val lucro3m: Double? = null,
     val lucro12m: Double? = null,
     /**
-     * DY recorrente em %: mediana dos proventos por ação das últimas 5 janelas de 12 meses,
-     * sem os extraordinários, ÷ cotação. null quando não há histórico.
+     * DY recorrente em %: o menor entre a mediana de 5 anos e a média dos 2 últimos anos de proventos
+     * por ação, sem os extraordinários e com o JCP líquido de IR, ÷ cotação. null quando não há histórico.
      */
     val dyRecorrente: Double? = null,
 )

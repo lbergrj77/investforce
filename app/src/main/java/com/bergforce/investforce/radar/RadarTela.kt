@@ -57,20 +57,25 @@ import com.bergforce.investforce.ui.theme.Inter
 import com.bergforce.investforce.util.Formatos
 
 private const val EXPLICACAO =
-    "Como o radar funciona: fora varejo e construção civil. DY recorrente = mediana do dividendo por ação " +
-        "(dividendos + JCP, sem extraordinários) dos últimos 5 anos ÷ cotação. Entra quem pagou proventos em pelo " +
-        "menos 8 dos últimos 10 anos, não cortou mais de 30% de um ano para o outro nos últimos 5, tem ROE de pelo " +
-        "menos 12%, dívida líquida/EBITDA até 2 (não se aplica a bancos e seguradoras) e liquidez de pelo menos " +
-        "R$ 10 milhões por dia. Os anos são janelas de 12 meses contadas a partir de hoje, pela data-com. Como o " +
-        "Fundamentus não marca os extraordinários, um pagamento é tratado assim quando passa sozinho de 2× a mediana " +
-        "anual. Preço justo: Bazin = mediana do dividendo ÷ 6%; Graham = √(22,5 × LPA × VPA), só com P/VP até 3. " +
-        "Margem de segurança = preço justo ÷ cotação − 1. \"Recuperação\": caiu 20% ou mais em 12 meses com os " +
+    "Como o radar funciona: fora varejo e construção civil. Dividendo recorrente = o menor valor entre a mediana " +
+        "de 5 anos e a média dos 2 últimos anos do que a empresa pagou por ação (dividendos + JCP, sem os " +
+        "extraordinários). O JCP entra líquido do imposto de 17,5% retido na fonte. DY recorrente = dividendo " +
+        "recorrente ÷ cotação. Os valores antigos são ajustados pelos desdobramentos, bonificações e grupamentos " +
+        "informados pela B3. Entra quem pagou proventos em pelo menos 8 dos últimos 10 anos, não pagou num ano menos " +
+        "de 70% da mediana dos 3 anos anteriores (nos últimos 5 anos), tem ROE de pelo menos 12%, dívida " +
+        "líquida/EBITDA até 2 (até 3,5 em energia, saneamento e telecomunicações; não se aplica a bancos e " +
+        "seguradoras) e liquidez de pelo menos R$ 10 milhões por dia. Os anos são períodos de 12 meses até hoje, " +
+        "pela data-com, e a divisão entre eles pode andar até 30 dias para não juntar dois pagamentos anuais no mesmo " +
+        "ano. Como o Fundamentus não marca os extraordinários, um pagamento é tratado assim quando passa sozinho de 2× " +
+        "a mediana anual. Preço justo: Bazin = dividendo recorrente ÷ 6%; Graham = √(22,5 × LPA × VPA), só com P/VP " +
+        "até 3. Margem de segurança = preço justo ÷ cotação − 1. \"Recuperação\": caiu 20% ou mais em 12 meses com os " +
         "fundamentos ok. Também exige lucro positivo no trimestre e em 12 meses, receita crescendo em 5 anos e " +
-        "liquidez corrente acima de 1 (fora bancos e seguradoras). A nota (0 a 100, por percentil) pesa DY " +
-        "recorrente 30%, constância dos dividendos 20%, crescimento do dividendo 15%, payout 15% (menor é melhor), " +
-        "ROE 10% e endividamento 10%. Alertas: payout acima de 90% e possível armadilha de dividendos (preço caiu " +
-        "20% ou mais e o lucro do trimestre está abaixo da média do ano). Setores perenes: energia elétrica, " +
-        "saneamento, bancos, seguros e telecomunicações."
+        "liquidez corrente acima de 1 (0,7 em energia, saneamento e telecomunicações; fora bancos e seguradoras). A " +
+        "nota (0 a 100, por faixas fixas) pesa DY recorrente 30%, constância dos dividendos 20%, crescimento do " +
+        "dividendo 15%, payout 15% (nota cheia entre 30% e 70%), ROE 10% e endividamento 10%. Alertas descontam " +
+        "pontos: payout acima de 90% (−5) e possível armadilha de dividendos, quando o preço caiu 20% ou mais e o " +
+        "lucro do trimestre está abaixo da média do ano (−15). Setores perenes: energia elétrica, saneamento, bancos, " +
+        "seguros e telecomunicações."
 
 private val CATEGORIAS = listOf<Categoria?>(null, Categoria.DIVIDENDOS, Categoria.RECUPERACAO, Categoria.DIVIDENDOS_RECUPERACAO)
 
@@ -165,7 +170,7 @@ private fun CartaoRadar(r: RadarEntity, c: Categoria, aoTocar: () -> Unit) {
             if (r.alertas.isNotBlank()) Etiqueta("⚠ alerta", CorAlerta)
         }
         LinhaIndicadores {
-            Indicador("DY recorrente", TextoMercado.pct(r.dyRecorrente), Cores.Laranja)
+            Indicador("DY rec. líquido", TextoMercado.pct(r.dyRecorrente), Cores.Laranja)
             Indicador("Payout", TextoMercado.pct(r.payout))
             Indicador("Cotação", Formatos.moeda(r.cotacao))
             Indicador("Bazin", "${Formatos.moeda(r.precoBazin)} (${TextoMercado.pct(r.margemBazin, sinal = true)})", corMargem(r.margemBazin))
@@ -188,7 +193,7 @@ private fun corMargem(m: Double?): Color = when {
 private fun proximoProvento(r: RadarEntity): String? {
     val dataCom = TextoMercado.data(r.proximaDataCom)
     val pagamento = TextoMercado.data(r.proximoPagamento)
-    val valor = r.proximoValor?.let { " · ${TextoMercado.porAcao(it)} por ação" } ?: ""
+    val valor = r.proximoValor?.let { " · ${TextoMercado.porAcao(it)} por ação, líquido" } ?: ""
     return when {
         dataCom != null -> "Próxima data-com: $dataCom$valor" + (pagamento?.let { " · paga em $it" } ?: "")
         pagamento != null -> "Próximo pagamento: $pagamento$valor"
@@ -228,16 +233,17 @@ fun RadarDetalheTela(ticker: String, aoVoltar: () -> Unit, vm: MercadoViewModel 
 
         CartaoSecao("Nota ${Formatos.numero1(r.nota)} de 100") {
             Text(
-                "Percentil entre as ações com fundamentos ok: 100 = a melhor delas naquele critério.",
+                "Cada critério vale de 0 a 100 por faixas fixas: a nota não depende das outras ações da lista.",
                 style = MaterialTheme.typography.bodySmall,
                 color = Cores.TextoApagado,
             )
             BarraNota("DY recorrente", r.notaDy, "30%")
             BarraNota("Constância dos dividendos", r.notaConstancia, "20%")
             BarraNota("Crescimento do dividendo", r.notaCrescimento, "15%")
-            BarraNota("Payout (menor é melhor)", r.notaPayout, "15%")
+            BarraNota("Payout (ideal: 30% a 70%)", r.notaPayout, "15%")
             BarraNota("ROE", r.notaRoe, "10%")
             BarraNota("Endividamento", r.notaDivida, "10%")
+            if (r.desconto > 0) LinhaValor("Desconto pelos alertas", "−${Formatos.numero1(r.desconto)} pontos", CorAlerta)
         }
 
         CartaoSecao("Dividendos por ação, ano a ano") {
@@ -245,14 +251,17 @@ fun RadarDetalheTela(ticker: String, aoVoltar: () -> Unit, vm: MercadoViewModel 
             GraficoAnos(anos)
             Text(
                 "Janelas de 12 meses até hoje, da mais antiga (esquerda) para a mais recente. Em laranja, os 5 anos da " +
-                    "mediana. Sem os extraordinários${if (r.extraordinarios > 0) " (${r.extraordinarios} deixado${if (r.extraordinarios > 1) "s" else ""} de fora)" else ""}.",
+                    "mediana. Valores brutos, ajustados por desdobramentos e bonificações. Sem os extraordinários${if (r.extraordinarios > 0) " (${r.extraordinarios} deixado${if (r.extraordinarios > 1) "s" else ""} de fora)" else ""}.",
                 style = MaterialTheme.typography.bodySmall,
                 color = Cores.TextoApagado,
             )
             LinhaValor("Mediana de 5 anos", Formatos.moeda(r.medianaDividendo))
-            LinhaValor("DY recorrente", TextoMercado.pct(r.dyRecorrente), Cores.Laranja)
+            LinhaValor("Dividendo recorrente (bruto)", Formatos.moeda(r.dividendoRecorrenteBruto))
+            LinhaValor("Pago como JCP (5 anos)", TextoMercado.pct(r.percentualJcp))
+            LinhaValor("Dividendo recorrente (líquido do IR do JCP)", Formatos.moeda(r.dividendoRecorrente))
+            LinhaValor("DY recorrente líquido", TextoMercado.pct(r.dyRecorrente), Cores.Laranja)
             LinhaValor("Anos com proventos (de 10)", r.anosComProventos.toString())
-            LinhaValor("Maior corte em 5 anos", if (r.maiorCorte <= 0) "Nenhum" else TextoMercado.pct(r.maiorCorte * 100))
+            LinhaValor("Maior corte contra os 3 anos anteriores", if (r.maiorCorte <= 0) "Nenhum" else TextoMercado.pct(r.maiorCorte * 100))
             LinhaValor("Crescimento do dividendo (ao ano)", TextoMercado.pct(r.crescimentoDividendo, sinal = true))
             LinhaValor("Variação entre os anos (desvio ÷ média)", Formatos.numero2(r.variacaoDividendo))
             LinhaValor("Payout (dividendo ÷ lucro por ação)", TextoMercado.pct(r.payout))
@@ -260,7 +269,7 @@ fun RadarDetalheTela(ticker: String, aoVoltar: () -> Unit, vm: MercadoViewModel 
 
         CartaoSecao("Preço justo") {
             LinhaValor("Cotação", Formatos.moeda(r.cotacao))
-            LinhaValor("Bazin (mediana ÷ 6%)", Formatos.moeda(r.precoBazin))
+            LinhaValor("Bazin (recorrente líquido ÷ 6%)", Formatos.moeda(r.precoBazin))
             LinhaValor("Margem de segurança (Bazin)", TextoMercado.pct(r.margemBazin, sinal = true), corMargem(r.margemBazin))
             if (r.precoGraham != null) {
                 LinhaValor("Graham (√22,5 × LPA × VPA)", Formatos.moeda(r.precoGraham))

@@ -19,16 +19,18 @@ class AtualizadorMercadoTest {
         val porSetor: Map<Int, List<LinhaResultado>>,
         val det: Map<String, Detalhes>,
         val prov: Map<String, List<Provento>>,
+        val eventosB3: (String) -> List<EventoAcionario> = { emptyList() },
     ) : FonteMercado {
         val pedidosDetalhes = mutableListOf<String>()
         override suspend fun resultado(setorId: Int?) = if (setorId == null) tabela else porSetor[setorId].orEmpty()
         override suspend fun detalhes(ticker: String): Detalhes? = det[ticker].also { pedidosDetalhes += ticker }
         override suspend fun proventos(ticker: String) = prov[ticker].orEmpty()
+        override suspend fun eventos(ticker: String) = eventosB3(ticker)
     }
 
     private val dezAnos = (2017..2026).map { Provento(LocalDate.of(it, 5, 10), 1.0, "DIVIDENDO", null) }
 
-    private fun fonte() = FonteFalsa(
+    private fun fonte(eventosB3: (String) -> List<EventoAcionario> = { emptyList() }) = FonteFalsa(
         tabela = listOf(
             linha("AAAA3", evEbit = 3.0, roic = 25.0, liquidez = 2e7, roe = 20.0),
             linha("BBBB4", evEbit = 2.0, roic = 30.0), // banco: excluído
@@ -44,6 +46,7 @@ class AtualizadorMercadoTest {
             "QQQQ3" to detalhes("QQQQ3", variacao = 0.0),
         ),
         prov = mapOf("AAAA3" to dezAnos),
+        eventosB3 = eventosB3,
     )
 
     @Test
@@ -76,5 +79,21 @@ class AtualizadorMercadoTest {
         val r = AtualizadorMercado(fonte()).executar(hoje, null, ebitAnoAnterior = { _, _ -> null })
         assertTrue(r.entraram.isEmpty())
         assertTrue(r.acoes.none { it.nova })
+    }
+
+    @Test
+    fun desdobramentoAjustaRadarEAcoesBaratas() = runBlocking {
+        val f = fonte { listOf(EventoAcionario(LocalDate.of(2026, 11, 1), 2.0)) }
+        val r = AtualizadorMercado(f).executar(hoje, null, ebitAnoAnterior = { _, _ -> null })
+        assertEquals(5.0, r.radar.single().avaliada.dyRecorrente, 1e-9) // 0,50 ÷ 10
+        assertEquals(5.0, r.acoes.first { it.pontuada.candidata.ticker == "AAAA3" }.pontuada.candidata.dyRecorrente!!, 1e-9)
+        assertTrue(r.radar.single().avaliada.eventosConferidos)
+    }
+
+    @Test
+    fun b3ForaDoArNaoDerrubaAAtualizacao() = runBlocking {
+        val r = AtualizadorMercado(fonte { throw java.io.IOException("fora do ar") }).executar(hoje, null, ebitAnoAnterior = { _, _ -> null })
+        assertEquals(false, r.radar.single().avaliada.eventosConferidos)
+        assertEquals(10.0, r.radar.single().avaliada.dyRecorrente, 1e-9)
     }
 }
